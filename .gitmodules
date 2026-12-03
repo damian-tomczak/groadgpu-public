@@ -1,0 +1,4 @@
+[submodule "piglit"]
+	path = tests/gl1/piglit/upstream
+	url = https://gitlab.freedesktop.org/mesa/piglit.git
+	shallow = true

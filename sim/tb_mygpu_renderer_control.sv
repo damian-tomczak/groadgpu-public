@@ -1,0 +1,206 @@
+`timescale 1ns / 1ps
+
+// Isolate the real renderer's control boundaries. Full AXI/rendering behavior
+// is covered separately by descriptor_sequence and direct_geometry_stream.
+module tb_mygpu_renderer_control;
+    reg clk=0, resetn=0;
+    always #1.25 clk=~clk;
+    reg [6:0] selected_state=0;
+    reg [3:0] requests=0;
+    reg backend=0, hold_ar=0;
+    reg arready=0;
+    reg [31:0] triangle=0;
+    reg [11:0] descriptor_index=0;
+    reg [15:0] vertex_index=0;
+    reg [63:0] primitive_base=64'h000000019200fff0;
+    reg [63:0] descriptor_base=64'h000000029300fff0;
+    reg [63:0] vertex_base=64'h000000039400ffe0;
+    reg [6:0] ar_states[0:8];
+    reg [8:0] expected_tags[0:4];
+    reg [63:0] expected_addr[0:4];
+    reg [8:0] expected_ready=0;
+    reg [63:0] expected_held_addr=0;
+    reg [8:0] request_tag;
+    reg [63:0] request_addr;
+    reg [31:0] rng=32'h27182818;
+    integer n, k, lane, mask, last_lane=-1, grants=0;
+    reg [3:0] remaining;
+    reg [1:0] saved_owner;
+
+    mygpu_streaming_tile_renderer #(
+        .FB_WIDTH(64), .FB_HEIGHT(32), .FB_STRIDE_BYTES(256),
+        .FURY_TMU_PROFILE(1), .FURY_GEOMETRY_ONLY(0),
+        .CORRUPTION_DIAGNOSTICS(0)
+    ) dut (
+        .clk(clk), .resetn(resetn), .tmu_clk(clk), .tmu_resetn(resetn),
+        .start(1'b0), .clear_color(32'd0), .target_base_addr(64'h90000000),
+        .framebuffer_width(16'd64), .framebuffer_height(16'd32),
+        .framebuffer_stride_bytes(32'd256), .primitive_base_addr(primitive_base),
+        .vertex_base_addr(vertex_base), .vertex_extended_format(1'b1),
+        .vertex_count(32'd65536), .triangle_count(32'd100000),
+        .texture_enable(1'b0), .texture_descriptor_base_addr(descriptor_base),
+        .texture_descriptor_count(32'd4096), .texture_generation(32'd0),
+        .geometry_stream_enable(1'b0), .geometry_stream_valid(1'b0),
+        .geometry_stream_kind(2'd0), .geometry_stream_data(256'd0),
+        .geometry_stream_done(1'b0), .geometry_stream_error(1'b0),
+        .geometry_trace_enable(1'b0), .fragment_probe_enable(1'b0),
+        .fragment_probe_clear(1'b0), .fragment_probe_x(11'd0), .fragment_probe_y(10'd0),
+        .m_axi_arready(arready), .m_axi_rid(4'd0), .m_axi_rdata(128'd0),
+        .m_axi_rresp(2'd0), .m_axi_rlast(1'b0), .m_axi_rvalid(1'b0),
+        .m_axi_awready(1'b0), .frontend_m_axi_awready(1'b0),
+        .m_axi_wready(1'b0), .m_axi_bvalid(1'b0), .m_axi_bresp(2'd0)
+    );
+
+    task tick_address;
+        begin
+            request_tag=0; request_addr=0;
+            for(k=0;k<9;k++) if(selected_state==ar_states[k]) begin
+                request_tag=9'b1<<k;
+                case(k)
+                    0: request_addr=primitive_base+64'(triangle)*16;
+                    1,2: request_addr=descriptor_base+64'(descriptor_index)*16;
+                    default: request_addr=vertex_base+64'(vertex_index)*32+
+                                         ((k%2==0) ? 16:0);
+                endcase
+            end
+            if(!hold_ar) begin
+                expected_ready=expected_tags[3];
+                if(expected_tags[3]!=0) expected_held_addr=expected_addr[3];
+            end
+            for(k=4;k>0;k--) begin
+                expected_tags[k]=expected_tags[k-1];
+                expected_addr[k]=expected_addr[k-1];
+            end
+            expected_tags[0]=request_tag; expected_addr[0]=request_addr;
+            @(posedge clk); @(negedge clk);
+            if(dut.frontend_araddr_ready_q!==expected_ready)
+                $fatal(1,"admission tag latency n=%0d got=%h expected=%h",n,
+                       dut.frontend_araddr_ready_q,expected_ready);
+            if(expected_ready!=0 && dut.frontend_araddr!==expected_held_addr)
+                $fatal(1,"address/tag mismatch n=%0d got=%h expected=%h",n,
+                       dut.frontend_araddr,expected_held_addr);
+        end
+    endtask
+
+    initial begin
+        repeat(20000) @(posedge clk);
+        $fatal(1,"control regression watchdog");
+    end
+
+    initial begin
+        ar_states[0]=dut.ST_PASS1_PRIM_AR;
+        ar_states[1]=dut.ST_PASS1_DESC_AR;
+        ar_states[2]=dut.ST_STREAM_DESC_AR;
+        ar_states[3]=dut.ST_PASS1_V0_AR;
+        ar_states[4]=dut.ST_PASS1_V0_ATTR_AR;
+        ar_states[5]=dut.ST_PASS1_V1_AR;
+        ar_states[6]=dut.ST_PASS1_V1_ATTR_AR;
+        ar_states[7]=dut.ST_PASS1_V2_AR;
+        ar_states[8]=dut.ST_PASS1_V2_ATTR_AR;
+        force dut.state=selected_state;
+        force dut.backend_status_valid_q=backend;
+        force dut.m_axi_arvalid=hold_ar;
+        force dut.tri_index=triangle;
+        force dut.prim_texture_descriptor_index=descriptor_index;
+        force dut.prim_i0=vertex_index;
+        force dut.prim_i1=vertex_index;
+        force dut.prim_i2=vertex_index;
+        force dut.lane0_write_active=requests[0];
+        force dut.lane1_write_active=requests[1];
+        force dut.lane2_write_active=requests[2];
+        force dut.lane3_write_active=requests[3];
+        for(k=0;k<5;k++) begin expected_tags[k]=0; expected_addr[k]=0; end
+        repeat(8) @(negedge clk); resetn=1;
+        // Rapid AR-state changes represent cache skips; distinct offsets also
+        // stress tag/data alignment across each 16-bit address carry boundary.
+        for(n=0;n<600;n++) begin
+            rng=rng^(rng<<13); rng=rng^(rng>>17); rng=rng^(rng<<5);
+            selected_state=(n%11<9) ? ar_states[n%11]:dut.ST_IDLE;
+            triangle=rng; descriptor_index=rng[11:0]; vertex_index=rng[15:0];
+            hold_ar=n>20 && (n%31<9);
+            tick_address;
+        end
+        hold_ar=0; selected_state=dut.ST_IDLE;
+        repeat(8) tick_address;
+        selected_state=dut.ST_STREAM_DESC_AR;
+        repeat(6) tick_address;
+        if(dut.frontend_araddr_ready_q==0) $fatal(1,"reset test has no pending address");
+        hold_ar=1;
+        resetn=0; repeat(3) @(negedge clk);
+        if(dut.frontend_araddr_ready_q!==0) $fatal(1,"reset retained address admission");
+        $display("PASS frontend admission: nine tags, 600 pipeline changes, held AR payload and reset");
+
+        // Only writer request levels are modeled here. A request remains high
+        // throughout its grant, including a deliberately long B-like stall.
+        selected_state=dut.ST_TILE_META_WAIT; backend=1; hold_ar=0; resetn=1;
+        for(mask=1;mask<16;mask++) begin
+            requests=mask; remaining=mask;
+            while(remaining!=0) begin
+                wait(dut.backend_write_grant_valid); @(negedge clk);
+                saved_owner=dut.backend_write_grant_lane;
+                lane=(last_lane+1)%4;
+                while(!remaining[lane]) lane=(lane+1)%4;
+                if(saved_owner!==2'(lane)) $fatal(1,"round robin mismatch mask=%h",mask);
+                repeat(13+lane) begin
+                    @(negedge clk);
+                    if(!dut.backend_write_grant_valid || dut.backend_write_grant_lane!==saved_owner)
+                        $fatal(1,"grant lost/changed before writer completion");
+                end
+                requests[lane]=0; remaining[lane]=0;
+                wait(!dut.backend_write_grant_valid); @(negedge clk);
+                last_lane=lane; grants++;
+            end
+            repeat(5) @(negedge clk);
+            if(dut.backend_write_grant_valid) $fatal(1,"stale writer granted twice");
+        end
+        requests=4'hf;
+        wait(dut.backend_write_grant_valid); @(negedge clk);
+        resetn=0; requests=0; repeat(3) @(negedge clk);
+        if(dut.backend_write_grant_valid || dut.backend_writer_active_q!==0)
+            $fatal(1,"reset retained writer ownership");
+        $display("PASS writer admission: all 15 request masks, %0d grants, hold/retire/fairness/reset",grants);
+
+        // Stall a setup AR while two different lanes request texture reads.
+        // Only the first texture AR handshake may admit the second texture.
+        release dut.m_axi_arvalid;
+        resetn=1;
+        force dut.setup_cache_mem_read_req=1'b1;
+        force dut.setup_cache_mem_read_id=2'd1;
+        force dut.setup_cache_mem_read_addr=64'h1000;
+        @(negedge clk);
+        release dut.setup_cache_mem_read_req;
+        @(negedge clk);
+        if ({dut.m_axi_arvalid,dut.m_axi_arid} !== {1'b1,4'd1})
+            $fatal(1,"expected stalled setup AR");
+        force dut.lane2_texture_l2_req=1'b1;
+        force dut.lane2_texture_l2_addr=64'h2000;
+        force dut.lane3_texture_l2_req=1'b1;
+        force dut.lane3_texture_l2_addr=64'h3000;
+        @(negedge clk);
+        if (dut.lane2_texture_l2_grant !== 1'b1)
+            $fatal(1,"first texture did not enter the local slot");
+        @(negedge clk);
+        release dut.lane2_texture_l2_req;
+        arready=1;
+        @(negedge clk);
+        arready=0;
+        if (dut.lane3_texture_l2_grant !== 1'b0)
+            $fatal(1,"setup AR handshake released a waiting texture");
+        @(negedge clk);
+        if ({dut.m_axi_arvalid,dut.m_axi_arid,dut.m_axi_araddr,dut.lane3_texture_l2_grant}
+                !== {1'b1,4'ha,64'h2000,1'b0})
+            $fatal(1,"first texture AR lost its reservation");
+        arready=1;
+        @(negedge clk);
+        if (dut.lane3_texture_l2_grant !== 1'b1)
+            $fatal(1,"second texture was not admitted after first texture AR");
+        @(negedge clk);
+        release dut.lane3_texture_l2_req;
+        @(negedge clk);
+        if ({dut.m_axi_arvalid,dut.m_axi_arid,dut.m_axi_araddr} !== {1'b1,4'hb,64'h3000})
+            $fatal(1,"wrong second texture AR");
+        $display("PASS texture admission across setup and texture AR handshakes");
+        $display("PASS renderer registered control boundaries");
+        $finish;
+    end
+endmodule

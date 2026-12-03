@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "project": "Piglit",
+  "upstream_repository": "https://gitlab.freedesktop.org/mesa/piglit.git",
+  "upstream_commit": "cff53d1a1054e50b75348c8fd686d77947a26bc9",
+  "upstream_commit_url": "https://gitlab.freedesktop.org/mesa/piglit/-/commit/cff53d1a1054e50b75348c8fd686d77947a26bc9",
+  "upstream_committed_at": "2026-10-03T08:35:10.000+13:00",
+  "retrieved_on": "2026-10-04",
+  "scope": "Four unmodified upstream desktop OpenGL 1.0 test sources; a selected regression subset, not the full Piglit suite or a Khronos conformance certification.",
+  "license_policy": "Per-file notices are authoritative. Three selected sources carry MIT permission notices; triangle-guardband-viewport.c is LGPL-2.1-or-later.",
+  "files": [
+    {
+      "id": "general-fragment-center",
+      "path": "upstream/tests/general/fragment-center.c",
+      "upstream_path": "tests/general/fragment-center.c",
+      "source_url": "https://gitlab.freedesktop.org/mesa/piglit/-/raw/cff53d1a1054e50b75348c8fd686d77947a26bc9/tests/general/fragment-center.c",
+      "browse_url": "https://gitlab.freedesktop.org/mesa/piglit/-/blob/cff53d1a1054e50b75348c8fd686d77947a26bc9/tests/general/fragment-center.c",
+      "sha256": "43a5eb3fd9cb4d2184321a8cfdfd4a56282e163579fd09841054a4ba24d7f4a0",
+      "bytes": 2992,
+      "license": "MIT",
+      "license_notice": "Original full copyright and license notice retained in this source file.",
+      "modified": false,
+      "minimum_desktop_gl": "1.0"
+    },
+    {
+      "id": "general-triangle-guardband-viewport",
+      "path": "upstream/tests/general/triangle-guardband-viewport.c",
+      "upstream_path": "tests/general/triangle-guardband-viewport.c",
+      "source_url": "https://gitlab.freedesktop.org/mesa/piglit/-/raw/cff53d1a1054e50b75348c8fd686d77947a26bc9/tests/general/triangle-guardband-viewport.c",
+      "browse_url": "https://gitlab.freedesktop.org/mesa/piglit/-/blob/cff53d1a1054e50b75348c8fd686d77947a26bc9/tests/general/triangle-guardband-viewport.c",
+      "sha256": "3316bcc9e8157f0fd7a5e9d5ddd99e040dc548ddcae69d8776f66bb82c1705e5",
+      "bytes": 2342,
+      "license": "LGPL-2.1-or-later",
+      "license_notice": "Original full copyright and license notice retained in this source file.",
+      "modified": false,
+      "minimum_desktop_gl": "1.0"
+    },
+    {
+      "id": "general-geterror-inside-begin",
+      "path": "upstream/tests/general/geterror-inside-begin.c",
+      "upstream_path": "tests/general/geterror-inside-begin.c",
+      "source_url": "https://gitlab.freedesktop.org/mesa/piglit/-/raw/cff53d1a1054e50b75348c8fd686d77947a26bc9/tests/general/geterror-inside-begin.c",
+      "browse_url": "https://gitlab.freedesktop.org/mesa/piglit/-/blob/cff53d1a1054e50b75348c8fd686d77947a26bc9/tests/general/geterror-inside-begin.c",
+      "sha256": "c268a6933aedac04bc1163bf78edc73e86e76375ab2eb3bf12cf6c574a07ed02",
+      "bytes": 2438,
+      "license": "MIT",
+      "license_notice": "Original full copyright and license notice retained in this source file.",
+      "modified": false,
+      "minimum_desktop_gl": "1.0"
+    },
+    {
+      "id": "gl-1.0-empty-begin-end-clause",
+      "path": "upstream/tests/spec/gl-1.0/empty-begin-end-clause.c",
+      "upstream_path": "tests/spec/gl-1.0/empty-begin-end-clause.c",
+      "source_url": "https://gitlab.freedesktop.org/mesa/piglit/-/raw/cff53d1a1054e50b75348c8fd686d77947a26bc9/tests/spec/gl-1.0/empty-begin-end-clause.c",
+      "browse_url": "https://gitlab.freedesktop.org/mesa/piglit/-/blob/cff53d1a1054e50b75348c8fd686d77947a26bc9/tests/spec/gl-1.0/empty-begin-end-clause.c",
+      "sha256": "f29166dbb694639418e07985bb1fb2af4727d6c6f7e04cd8edd9620de60c2dfd",
+      "bytes": 1842,
+      "license": "MIT",
+      "license_notice": "Original full copyright and license notice retained in this source file.",
+      "modified": false,
+      "minimum_desktop_gl": "1.0"
+    }
+  ],
+  "license_files": [
+    {
+      "path": "COPYING.LGPL-2.1",
+      "source_path": "/usr/share/common-licenses/LGPL-2.1",
+      "canonical_url": "https://www.gnu.org/licenses/old-licenses/lgpl-2.1.html",
+      "sha256": "20e50fe7aae3e56378ebf0417d9de904f55a0e61e4df315333e632a4d3555d95",
+      "license": "LGPL-2.1",
+      "bytes": 26419
+    }
+  ]
+}
