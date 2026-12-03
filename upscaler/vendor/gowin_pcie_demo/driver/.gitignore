@@ -1,0 +1,14 @@
+*.o
+*.ko
+*.mod
+*.mod.c
+*.order
+*.symvers
+.*.cmd
+*.d
+.tmp_versions/
+tests/status_checks
+tests/snapshot_checks
+tests/probe_checks
+tests/gen2_checks
+tests/frame_dmabuf_checks

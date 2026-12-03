@@ -1,0 +1,14 @@
+[submodule "piglit"]
+	path = tests/gl1/piglit/upstream
+	url = https://gitlab.freedesktop.org/mesa/piglit.git
+	shallow = true
+[submodule "tyrquake"]
+	path = tyrquake
+	url = https://github.com/damian-tomczak/tyrquake.git
+	branch = atari
+	shallow = true
+[submodule "dma_ip_drivers"]
+	path = third_party/dma_ip_drivers
+	url = https://github.com/damian-tomczak/dma_ip_drivers.git
+	branch = master
+	shallow = true

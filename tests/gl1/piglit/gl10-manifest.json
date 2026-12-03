@@ -1,0 +1,325 @@
+{
+  "schema_version": 1,
+  "upstream_repository": "https://gitlab.freedesktop.org/mesa/piglit.git",
+  "upstream_commit": "cff53d1a1054e50b75348c8fd686d77947a26bc9",
+  "upstream_profile": "tests/opengl.py",
+  "upstream_group": "spec/!opengl 1.0",
+  "scope": "All 50 registered cases in this group of the pinned Piglit OpenGL profile. Each invokes the listed executable with no additional arguments. Original test and data files are unmodified.",
+  "source_license": "Per-file copyright and license notices are retained alongside the upstream COPYING overview.",
+  "support_files": [
+    {
+      "path": "upstream/tests/util/fdo-bitmap.c",
+      "sha256": "16b3248df9726de0a051abf96e90b362177ec2368a850c44f7b3cfea7891e523"
+    },
+    {
+      "path": "upstream/tests/util/minmax-test.h",
+      "sha256": "1d226ab62b1a832ff0bc75776ca2831ea410cebe667b1e28bca80c7d30e25445"
+    },
+    {
+      "path": "upstream/COPYING",
+      "sha256": "dcc398730859aee7cc1d6aa57f526f8d181b47bb3a49830e85b5723d5bc2c3bc"
+    }
+  ],
+  "cases": [
+    {
+      "id": "gl-1.0-beginend-coverage",
+      "name": "gl-1.0-beginend-coverage",
+      "path": "upstream/tests/spec/gl-1.0/beginend-coverage.c",
+      "sha256": "5d237220c5d55cfdf99a7224812c6b644d1f0bc7998f80046cd0951b3e6bf73f"
+    },
+    {
+      "id": "gl-1.0-bitmap-heart-dance",
+      "name": "gl-1.0-bitmap-heart-dance",
+      "path": "upstream/tests/spec/gl-1.0/bitmap-heart-dance.c",
+      "sha256": "904bc481eea449d839a886047ca4d929612d23c05970a5d7e6e430930d2f111f"
+    },
+    {
+      "id": "gl-1.0-bitmap-scissor-cache",
+      "name": "gl-1.0-bitmap-scissor-cache",
+      "path": "upstream/tests/spec/gl-1.0/bitmap-scissor-cache.c",
+      "sha256": "4988c51b24b3c0c2c369c629526709f063c400527c8e5bc0e46c64190d5a25dc"
+    },
+    {
+      "id": "gl-1.0-dlist-beginend",
+      "name": "gl-1.0-dlist-beginend",
+      "path": "upstream/tests/spec/gl-1.0/dlist-beginend.c",
+      "sha256": "3a8347f1ae15aff1602cf814323b5a513c870a3ba9a7e50e8f54d179ab068980"
+    },
+    {
+      "id": "gl-1.0-dlist-bitmap",
+      "name": "gl-1.0-dlist-bitmap",
+      "path": "upstream/tests/spec/gl-1.0/dlist-bitmap.c",
+      "sha256": "1f2499045d20ba93d5eb3f76e17ad7febab41749b0e1c2960700e2e6571fe0f7"
+    },
+    {
+      "id": "gl-1.0-dlist-materials",
+      "name": "gl-1.0-dlist-materials",
+      "path": "upstream/tests/spec/gl-1.0/dlist-materials.c",
+      "sha256": "c79694cc681bd53a65bda3d652bbc16fb863412d84929c26db434d7d5b12f848"
+    },
+    {
+      "id": "gl-1.0-dlist-shademodel",
+      "name": "gl-1.0-dlist-shademodel",
+      "path": "upstream/tests/spec/gl-1.0/dlist-shademodel.c",
+      "sha256": "5fdc5eb0cd6042ad68c19e76a16715d0a1d227f685bbe10708508f2bc369da90"
+    },
+    {
+      "id": "gl-1.0-drawpixels-color-index",
+      "name": "gl-1.0-drawpixels-color-index",
+      "path": "upstream/tests/spec/gl-1.0/drawpixels-color-index.c",
+      "sha256": "f5c5c282ed79d4f431edea5ee0ffd8a4a09a56e101e618045672c0a847be30b0"
+    },
+    {
+      "id": "gl-1.0-drawpixels-depth-test",
+      "name": "gl-1.0-drawpixels-depth-test",
+      "path": "upstream/tests/spec/gl-1.0/drawpixels-depth-test.c",
+      "sha256": "24d950aa13bcedfd498d8f3e46eedf0f8a2063b8dcfee357923dec2014c73df3"
+    },
+    {
+      "id": "gl-1.0-drawpixels-stencil-test",
+      "name": "gl-1.0-drawpixels-stencil-test",
+      "path": "upstream/tests/spec/gl-1.0/drawpixels-stencil-test.c",
+      "sha256": "fcbae260ad871f401a971ae18dac8ce2af7efcb7bcad772336c57bff98745f68"
+    },
+    {
+      "id": "gl-1.0-drawbuffer-modes",
+      "name": "gl-1.0-drawbuffer-modes",
+      "path": "upstream/tests/spec/gl-1.0/drawbuffer-modes.c",
+      "sha256": "59edf6122ac845c6e439654a1d69e8c1dcacaaf13992ba60408a6de98e26bc03"
+    },
+    {
+      "id": "gl-1.0-edgeflag",
+      "name": "gl-1.0-edgeflag",
+      "path": "upstream/tests/spec/gl-1.0/edgeflag.c",
+      "sha256": "59d03daae5545d1674878ed16b278a88c7ac0c027c4e2cd8e21ec919864a6cd3"
+    },
+    {
+      "id": "gl-1.0-edgeflag-const",
+      "name": "gl-1.0-edgeflag-const",
+      "path": "upstream/tests/spec/gl-1.0/edgeflag-const.c",
+      "sha256": "8814d26744013d87bcf713631a2b5129f7bb49bde080c076ca0d1e8aa933f0d2"
+    },
+    {
+      "id": "gl-1.0-edgeflag-quads",
+      "name": "gl-1.0-edgeflag-quads",
+      "path": "upstream/tests/spec/gl-1.0/edgeflag-quads.c",
+      "sha256": "2a5e99924ba7afdb0e02f4737422b6bd3491f19af3b983a8a073025a09b20d0f"
+    },
+    {
+      "id": "gl-1.0-empty-begin-end-clause",
+      "name": "gl-1.0-empty-begin-end-clause",
+      "path": "upstream/tests/spec/gl-1.0/empty-begin-end-clause.c",
+      "sha256": "f29166dbb694639418e07985bb1fb2af4727d6c6f7e04cd8edd9620de60c2dfd"
+    },
+    {
+      "id": "gl-1.0-fog-linear-floor",
+      "name": "gl-1.0-fog-linear-floor",
+      "path": "upstream/tests/spec/gl-1.0/fog-linear-floor.c",
+      "sha256": "2225dd04a597d9b0983c36a42d9e0c9fc789ade8ec4ec691e612d726d3a1fdd7"
+    },
+    {
+      "id": "gl-1.0-long-dlist",
+      "name": "gl-1.0-long-dlist",
+      "path": "upstream/tests/spec/gl-1.0/long-dlist.c",
+      "sha256": "5b7bd9ee28caf03df2bee04ec190352ddd6b88001c47393c132296acdb507ca8"
+    },
+    {
+      "id": "gl-1.0-long-line-loop",
+      "name": "gl-1.0-long-line-loop",
+      "path": "upstream/tests/spec/gl-1.0/long-line-loop.c",
+      "sha256": "6ede5ba28a8ff45f0008875cde4d8ae9de4df17c02ec980a64f3eee3a37d8823"
+    },
+    {
+      "id": "gl-1.0-readpixels-oob",
+      "name": "gl-1.0-readpixels-oob",
+      "path": "upstream/tests/spec/gl-1.0/readpixels-oob.c",
+      "sha256": "516e6631289942462aef5fa58dcde52325306d4810da31d73956a652c25eadd1"
+    },
+    {
+      "id": "gl-1.0-rendermode-feedback",
+      "name": "gl-1.0-rendermode-feedback",
+      "path": "upstream/tests/spec/gl-1.0/rendermode-feedback.c",
+      "sha256": "e82a452eb573c2ddc1b3189fe8356a50ba93a3b157eb5df78cf3aaac896612db"
+    },
+    {
+      "id": "gl-1.0-front-invalidate-back",
+      "name": "gl-1.0-front-invalidate-back",
+      "path": "upstream/tests/spec/gl-1.0/front-invalidate-back.c",
+      "sha256": "26b49b76a1183ff5bdf9550122b2b591b1ad271516e1d315e98bd96fc5f2fa23"
+    },
+    {
+      "id": "gl-1.0-swapbuffers-behavior",
+      "name": "gl-1.0-swapbuffers-behavior",
+      "path": "upstream/tests/spec/gl-1.0/swapbuffers-behavior.c",
+      "sha256": "14b734bcaf8efc589e4fdf8dd1051181a3b659a8e099b26e4903fabcd92ae6e3"
+    },
+    {
+      "id": "gl-1.0-polygon-line-aa",
+      "name": "gl-1.0-polygon-line-aa",
+      "path": "upstream/tests/spec/gl-1.0/polygon-line-aa.c",
+      "sha256": "ed3c433d2e1acdf29cf5638773476da6e3dc6875f79b392a5ca84bf7ea6965ec"
+    },
+    {
+      "id": "gl-1.0-push-no-attribs",
+      "name": "gl-1.0-push-no-attribs",
+      "path": "upstream/tests/spec/gl-1.0/push-no-attribs.c",
+      "sha256": "579ea7ddb126674a617d98e7af6fda20b428767dbbc6a23c716caf55ade4fd13"
+    },
+    {
+      "id": "gl-1.0-blend-func",
+      "name": "gl-1.0-blend-func",
+      "path": "upstream/tests/spec/gl-1.0/blend.c",
+      "sha256": "00d5f37847c1f520128630f954c1641dbb79c266c73012f9abc25f9a0ab98b72"
+    },
+    {
+      "id": "gl-1.0-fpexceptions",
+      "name": "gl-1.0-fpexceptions",
+      "path": "upstream/tests/spec/gl-1.0/fpexceptions.c",
+      "sha256": "443b43e80ba6fbf0b20dbda816b8e6a4aa48561a207d4965cf27d73271c324f6"
+    },
+    {
+      "id": "gl-1.0-ortho-pos",
+      "name": "gl-1.0-ortho-pos",
+      "path": "upstream/tests/spec/gl-1.0/orthpos.c",
+      "sha256": "3ba195bb8e9db9cedf2743c3949f0bf2794ab94a7a865b48099b9b5f90b1a5be"
+    },
+    {
+      "id": "gl-1.0-rastercolor",
+      "name": "gl-1.0-rastercolor",
+      "path": "upstream/tests/spec/gl-1.0/rastercolor.c",
+      "sha256": "0216ca10b8c7c6306bcd7dd0b07b9651082c99d1f238753d9c24594a7a9d2547"
+    },
+    {
+      "id": "gl-1.0-read-cache-stress-test",
+      "name": "gl-1.0-read-cache-stress-test",
+      "path": "upstream/tests/spec/gl-1.0/read-cache-stress-test.c",
+      "sha256": "45dd68d822035ccd37f4c9bdfbaf215134031aaa1e4f0e3534ca413edf5062fd"
+    },
+    {
+      "id": "gl-1.0-readpixsanity",
+      "name": "gl-1.0-readpixsanity",
+      "path": "upstream/tests/spec/gl-1.0/readpix.c",
+      "sha256": "0fcaf6b5f91acf1c0469bbb315459fc0a766296e49ec1316b5dd7ff204cabe32"
+    },
+    {
+      "id": "gl-1.0-logicop",
+      "name": "gl-1.0-logicop",
+      "path": "upstream/tests/spec/gl-1.0/logicop.c",
+      "sha256": "c31b1798e22a3071cc08743e0cb8723d6aa77b00f5b609426a17761c17843b1b"
+    },
+    {
+      "id": "gl-1.0-no-op-paths",
+      "name": "gl-1.0-no-op-paths",
+      "path": "upstream/tests/spec/gl-1.0/no-op-paths.c",
+      "sha256": "9f62356f25b17a13cff3d0c737965852617bc9707ce32ece53c4fa423eec9d75"
+    },
+    {
+      "id": "gl-1.0-simple-readbuffer",
+      "name": "gl-1.0-simple-readbuffer",
+      "path": "upstream/tests/spec/gl-1.0/simple-readbuffer.c",
+      "sha256": "d12d9d7282b0b2f9964e1b7397ea011440cf6d1e22f63400afb46270b377ca3e"
+    },
+    {
+      "id": "gl-1.0-spot-light",
+      "name": "gl-1.0-spot-light",
+      "path": "upstream/tests/spec/gl-1.0/spot-light.c",
+      "sha256": "2720c32e410094083637ddd89cd4b393c1a6d3c1635f60fb9e119489a1db30bd"
+    },
+    {
+      "id": "gl-1.0-scissor-bitmap",
+      "name": "gl-1.0-scissor-bitmap",
+      "path": "upstream/tests/spec/gl-1.0/scissor-bitmap.c",
+      "sha256": "fc542f054251242943c5eca62b4f1690d13b07d7a1511dab920be85bd952c45e"
+    },
+    {
+      "id": "gl-1.0-scissor-clear",
+      "name": "gl-1.0-scissor-clear",
+      "path": "upstream/tests/spec/gl-1.0/scissor-clear.c",
+      "sha256": "4c557e69cfd470333f748ded165d1d63713425371de2a41d29f53d302b59cff9"
+    },
+    {
+      "id": "gl-1.0-scissor-copypixels",
+      "name": "gl-1.0-scissor-copypixels",
+      "path": "upstream/tests/spec/gl-1.0/scissor-copypixels.c",
+      "sha256": "8b52c8012579460512971d384c38a7d3a6501adbcc772768d6a015b677368bcf"
+    },
+    {
+      "id": "gl-1.0-scissor-depth-clear",
+      "name": "gl-1.0-scissor-depth-clear",
+      "path": "upstream/tests/spec/gl-1.0/scissor-depth-clear.c",
+      "sha256": "23102be5662b9217ac06244c7faebdacdfe8b17bba1a2e917d3126449af7f784"
+    },
+    {
+      "id": "gl-1.0-scissor-depth-clear-negative-xy",
+      "name": "gl-1.0-scissor-depth-clear-negative-xy",
+      "path": "upstream/tests/spec/gl-1.0/scissor-depth-clear-negative-xy.c",
+      "sha256": "e7f9b1794f0d6a253e886c30c4017114788e86e87d52d19093c2b2b166c90795"
+    },
+    {
+      "id": "gl-1.0-scissor-many",
+      "name": "gl-1.0-scissor-many",
+      "path": "upstream/tests/spec/gl-1.0/scissor-many.c",
+      "sha256": "7a22ae635c6337ed040f8b032e29ce13f25c071ae8f8e269c74febdf9db83334"
+    },
+    {
+      "id": "gl-1.0-scissor-offscreen",
+      "name": "gl-1.0-scissor-offscreen",
+      "path": "upstream/tests/spec/gl-1.0/scissor-offscreen.c",
+      "sha256": "77ea3cd5149875a2291b37c57dc38886ca524cd9430324f84a39301518310e97"
+    },
+    {
+      "id": "gl-1.0-scissor-polygon",
+      "name": "gl-1.0-scissor-polygon",
+      "path": "upstream/tests/spec/gl-1.0/scissor-polygon.c",
+      "sha256": "ba6f788fd6664ee53e13415202064ee0f1d67e4660a12e7a1f613d5f24b9f94c"
+    },
+    {
+      "id": "gl-1.0-scissor-stencil-clear",
+      "name": "gl-1.0-scissor-stencil-clear",
+      "path": "upstream/tests/spec/gl-1.0/scissor-stencil-clear.c",
+      "sha256": "016a0b6e3bcd4f081e7dabc203135824875feb63d8907ee5fb86b7ba43735403"
+    },
+    {
+      "id": "gl-1.0-texgen",
+      "name": "gl-1.0-texgen",
+      "path": "upstream/tests/spec/gl-1.0/texgen.c",
+      "sha256": "b20c55f5b4665235e73ffb458074245e59549817f8b1f280cb83596251d6dbb0"
+    },
+    {
+      "id": "gl-1.0-texture-matrix-push-pop",
+      "name": "gl-1.0-texture-matrix-push-pop",
+      "path": "upstream/tests/spec/gl-1.0/texture-matrix-push-pop.c",
+      "sha256": "9bc24f1cc6d86365407a576eb7d8ca5645acd0c470f6cded445d2e337dd59aed"
+    },
+    {
+      "id": "gl-1.0-textured-triangle",
+      "name": "gl-1.0-textured-triangle",
+      "path": "upstream/tests/spec/gl-1.0/textured-triangle.c",
+      "sha256": "0ce36a85320cabe255bf4b88282f973dec71a9a3f77c3bd5e08ef41326230f2c"
+    },
+    {
+      "id": "gl-1.0-user-clip-all-planes",
+      "name": "gl-1.0-user-clip-all-planes",
+      "path": "upstream/tests/spec/gl-1.0/user-clip-all-planes.c",
+      "sha256": "1bf7a43dd95f0a9ac4dee73362aedd5b35152b14552097c9a3fe73a322e20313"
+    },
+    {
+      "id": "rasterpos",
+      "name": "rasterpos",
+      "path": "upstream/tests/general/rasterpos.c",
+      "sha256": "9c5043e7b4b79a0a83ff050b7dfc632a891a395532a915041386a401832ddfce"
+    },
+    {
+      "id": "depth-clear-precision-check",
+      "name": "depth-clear-precision-check",
+      "path": "upstream/tests/general/depth-clear-precision-check.c",
+      "sha256": "b3aeb5b1427177656abc192840909731ea63fa1c3a4b7147e3e4b3203d17cbe2"
+    },
+    {
+      "id": "depth-clear-with-copy",
+      "name": "depth-clear-with-copy",
+      "path": "upstream/tests/general/depth-clear-with-copy.c",
+      "sha256": "04cdd50dd22f3d597160a64ca49fe8eeacbdd035db4722aca28f8495a224e458"
+    }
+  ]
+}

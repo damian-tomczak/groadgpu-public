@@ -1,0 +1,31 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<Project>
+  <Template>FPGA</Template>
+  <Version>5</Version>
+  <Device name="" pn="GW5AST-LV138FPG676AC1/I0">gw5ast138b-007</Device>
+  <FileList>
+    <File path="vendor/pcie/pcie_gen2(5G)/src/arb/arbiter_encryption.v" type="file.verilog" enable="1" />
+    <File path="vendor/pcie/pcie_gen2(5G)/src/gowin_pll/gowin_pll.v" type="file.verilog" enable="1" />
+    <File path="vendor/pcie/pcie_gen2(5G)/src/include/top_define.v" type="file.verilog" enable="1" />
+    <File path="vendor/pcie/pcie_gen2(5G)/src/pcie/tlp_encryption.v" type="file.verilog" enable="1" />
+    <File path="vendor/pcie/pcie_gen2(5G)/src/serdes/pcie_controller/pcie_controller.v" type="file.verilog" enable="1" />
+    <File path="vendor/pcie/pcie_gen2(5G)/src/serdes/serdes.v" type="file.verilog" enable="1" />
+    <File path="vendor/pcie/pcie_gen2(5G)/src/serdes/upar_arbiter/upar_arbiter.v" type="file.verilog" enable="1" />
+    <File path="generated/top.v" type="file.verilog" enable="1" />
+    <File path="vendor/pcie/pcie_gen2(5G)/src/bar0_completer_id_fix.v" type="file.verilog" enable="1" />
+    <File path="generated/pins.cst" type="file.cst" enable="1" />
+    <File path="generated/timing.sdc" type="file.sdc" enable="1" />
+    <File path="vendor/pcie/pcie_gen2(5G)/src/pcie_dma_demo.gsc" type="file.gsc" enable="1" />
+    <File path="vendor/pcie/pcie_gen2(5G)/src/completion_trace.rao" type="file.gao" enable="1" />
+    <File path="vendor/ddr/vendor/hynix_400MHz/src/ddr3_memory_interface/DDR3_400.v" type="file.verilog" enable="1" />
+    <File path="generated/ddr_pll.v" type="file.verilog" enable="1" />
+    <File path="board/pcie_ddr_island.sv" type="file.verilog" enable="1" />
+    <File path="board/taau_reset_control.sv" type="file.verilog" enable="1" />
+    <File path="rtl/memory/pcie_ddr_bist.sv" type="file.verilog" enable="1" />
+    <File path="rtl/memory/frame_dma_ddr.sv" type="file.verilog" enable="1" />
+    <File path="rtl/memory/pcie_ddr_diagnostics.sv" type="file.verilog" enable="1" />
+    <File path="rtl/memory/pcie_ddr_mismatch_capture.sv" type="file.verilog" enable="1" />
+    <File path="rtl/memory/pcie_ddr_pair_bist.sv" type="file.verilog" enable="1" />
+    <File path="rtl/memory/pcie_ddr_pair_capture.sv" type="file.verilog" enable="1" />
+  </FileList>
+</Project>
