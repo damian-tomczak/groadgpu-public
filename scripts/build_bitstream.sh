@@ -143,6 +143,8 @@ raster_rtl_dependencies=(
     "${repo_dir}/rtl/mygpu_axi_aw_hold.v"
     "${repo_dir}/rtl/mygpu_framebuffer_clear.v"
     "${repo_dir}/rtl/mygpu_streaming_tile_backend_lane.v"
+    "${repo_dir}/rtl/mygpu_sync_ram.v"
+    "${repo_dir}/rtl/mygpu_sync_uram.v"
     "${repo_dir}/rtl/mygpu_streaming_tile_renderer.v"
     "${repo_dir}/rtl/mygpu_tile_coverage.v"
     "${repo_dir}/rtl/mygpu_async_fifo.v"
@@ -607,6 +609,8 @@ set descriptor_observer_rtl_file [file normalize [file join \$repo_dir rtl mygpu
 set axi_aw_hold_rtl_file [file normalize [file join \$repo_dir rtl mygpu_axi_aw_hold.v]]
 set framebuffer_clear_rtl_file [file normalize [file join \$repo_dir rtl mygpu_framebuffer_clear.v]]
 set streaming_tile_backend_lane_rtl_file [file normalize [file join \$repo_dir rtl mygpu_streaming_tile_backend_lane.v]]
+set sync_ram_rtl_file [file normalize [file join \$repo_dir rtl mygpu_sync_ram.v]]
+set sync_uram_rtl_file [file normalize [file join \$repo_dir rtl mygpu_sync_uram.v]]
 set streaming_tile_renderer_rtl_file [file normalize [file join \$repo_dir rtl mygpu_streaming_tile_renderer.v]]
 set tile_coverage_rtl_file [file normalize [file join \$repo_dir rtl mygpu_tile_coverage.v]]
 set async_fifo_rtl_file [file normalize [file join \$repo_dir rtl mygpu_async_fifo.v]]
@@ -675,6 +679,8 @@ set raster_core_rtl_files [list \
     \$axi_aw_hold_rtl_file \
     \$framebuffer_clear_rtl_file \
     \$streaming_tile_backend_lane_rtl_file \
+    \$sync_ram_rtl_file \
+    \$sync_uram_rtl_file \
     \$streaming_tile_renderer_rtl_file \
     \$tile_coverage_rtl_file \
     \$async_fifo_rtl_file \
