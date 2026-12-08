@@ -59,6 +59,7 @@ cp "${repo_dir}/rtl/mygpu_fury_mip_offset_high.mem" .
     "${repo_dir}/rtl/mygpu_shared_tmu_cluster.v" \
     "${repo_dir}/rtl/mygpu_texture_read_arbiter.v" \
     "${repo_dir}/rtl/mygpu_texture_l2_cache.v" \
+    "${repo_dir}/rtl/mygpu_setup_cache_bank.v" \
     "${repo_dir}/rtl/mygpu_setup_cache.v" \
     "${repo_dir}/sim/tb_mygpu_axi_r_skid_buffer.v" \
     "${repo_dir}/sim/tb_mygpu_tile_metadata_store.v" \

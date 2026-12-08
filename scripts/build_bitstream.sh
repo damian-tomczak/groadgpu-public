@@ -150,6 +150,7 @@ raster_rtl_dependencies=(
     "${repo_dir}/rtl/mygpu_async_fifo.v"
     "${repo_dir}/rtl/mygpu_texture_clock_bridge.v"
     "${repo_dir}/rtl/mygpu_raster_stall_counters.v"
+    "${repo_dir}/rtl/mygpu_setup_cache_bank.v"
     "${repo_dir}/rtl/mygpu_setup_cache.v"
     "${repo_dir}/rtl/mygpu_tile_store_bram.v"
     "${repo_dir}/rtl/mygpu_pixel_write_probe.v"
@@ -617,6 +618,7 @@ set tile_coverage_rtl_file [file normalize [file join \$repo_dir rtl mygpu_tile_
 set async_fifo_rtl_file [file normalize [file join \$repo_dir rtl mygpu_async_fifo.v]]
 set texture_clock_bridge_rtl_file [file normalize [file join \$repo_dir rtl mygpu_texture_clock_bridge.v]]
 set raster_stall_counters_rtl_file [file normalize [file join \$repo_dir rtl mygpu_raster_stall_counters.v]]
+set setup_cache_bank_rtl_file [file normalize [file join \$repo_dir rtl mygpu_setup_cache_bank.v]]
 set setup_cache_rtl_file [file normalize [file join \$repo_dir rtl mygpu_setup_cache.v]]
 set tile_store_bram_rtl_file [file normalize [file join \$repo_dir rtl mygpu_tile_store_bram.v]]
 set pixel_write_probe_rtl_file [file normalize [file join \$repo_dir rtl mygpu_pixel_write_probe.v]]
@@ -688,6 +690,7 @@ set raster_core_rtl_files [list \
     \$async_fifo_rtl_file \
     \$texture_clock_bridge_rtl_file \
     \$raster_stall_counters_rtl_file \
+    \$setup_cache_bank_rtl_file \
     \$setup_cache_rtl_file \
     \$tile_store_bram_rtl_file \
     \$pixel_write_probe_rtl_file \

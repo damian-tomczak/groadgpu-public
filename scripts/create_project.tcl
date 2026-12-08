@@ -192,6 +192,7 @@ add_files -norecurse [list \
     [file join $repo_dir rtl mygpu_async_fifo.v] \
     [file join $repo_dir rtl mygpu_texture_clock_bridge.v] \
     [file join $repo_dir rtl mygpu_raster_stall_counters.v] \
+    [file join $repo_dir rtl mygpu_setup_cache_bank.v] \
     [file join $repo_dir rtl mygpu_setup_cache.v] \
     [file join $repo_dir rtl mygpu_tile_store_bram.v] \
     [file join $repo_dir rtl mygpu_pixel_write_probe.v] \

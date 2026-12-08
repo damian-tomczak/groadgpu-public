@@ -14,6 +14,7 @@ work_dir="$(mktemp -d /tmp/groadgpu_setup_publication.XXXXXX)"
 trap 'if [[ "${KEEP_TEST_OUTPUT:-0}" == 1 ]]; then echo "Test output: $work_dir"; else rm -rf "$work_dir"; fi' EXIT
 cd "$work_dir"
 "$tool_dir/xvlog" "$repo_dir/rtl/mygpu_fixed_round_pipeline.v" \
+    "$repo_dir/rtl/mygpu_setup_cache_bank.v" \
     "$repo_dir/rtl/mygpu_setup_cache.v" "$repo_dir/sim/tb_mygpu_setup_cache.v"
 "$tool_dir/xelab" tb_mygpu_setup_cache -mt 2 -s setup_cache -a -R \
     2>&1 | tee setup_cache.log
