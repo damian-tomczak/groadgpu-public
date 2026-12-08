@@ -54,6 +54,7 @@ cd "${work_dir}"
     "${repo_dir}/rtl/mygpu_geometry_trace_writer.v" \
     "${repo_dir}/rtl/mygpu_descriptor_observer.v" \
     "${repo_dir}/rtl/mygpu_framebuffer_clear.v" \
+    "${repo_dir}/rtl/mygpu_streaming_tile_backend_lane.v" \
     "${repo_dir}/rtl/mygpu_streaming_tile_renderer.v" \
     "${repo_dir}/rtl/mygpu_tile_coverage.v" \
     "${repo_dir}/sim/tb_mygpu_perspective_pipeline.v" \
