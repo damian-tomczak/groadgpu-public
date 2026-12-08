@@ -51,6 +51,7 @@ cp "${repo_dir}/rtl/mygpu_fury_mip_offset_high.mem" .
     "${repo_dir}/rtl/mygpu_fury_lod_input_pipeline.v" \
     "${repo_dir}/rtl/mygpu_fury_lod_pipeline.v" \
     "${repo_dir}/rtl/mygpu_fury_texture_address_pipeline.v" \
+    "${repo_dir}/rtl/mygpu_fury_bilinear_stream.v" \
     "${repo_dir}/rtl/mygpu_fury_texture_unit.v" \
     "${repo_dir}/rtl/mygpu_async_fifo.v" \
     "${repo_dir}/rtl/mygpu_texture_cache.v" \

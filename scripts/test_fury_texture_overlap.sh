@@ -12,23 +12,13 @@ compatibility="${tool_dir}/../lib/lnx64.o/Ubuntu/24"
 if [[ -d "${compatibility}" ]]; then
     export LD_LIBRARY_PATH="${compatibility}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
 fi
+source "${repo_dir}/scripts/fury_tmu_sim_sources.sh"
 work_dir="$(mktemp -d /tmp/groadgpu_fury_overlap.XXXXXX)"
 trap 'rm -rf "${work_dir}"' EXIT
 cd "${work_dir}"
 cp "${repo_dir}/rtl/mygpu_fury_mip_offset_low.mem" .
 cp "${repo_dir}/rtl/mygpu_fury_mip_offset_high.mem" .
-"${tool_dir}/xvlog" \
-    "${repo_dir}/rtl/mygpu_elastic_fifo2.v" \
-    "${repo_dir}/rtl/mygpu_fixed_round_pipeline.v" \
-    "${repo_dir}/rtl/mygpu_dsp_mul_pipeline.v" \
-    "${repo_dir}/rtl/mygpu_color_lerp_pipeline.v" \
-    "${repo_dir}/rtl/mygpu_texture_l1_store.v" \
-    "${repo_dir}/rtl/mygpu_palette_ram.v" \
-    "${repo_dir}/rtl/mygpu_fury_mip_offset_rom.v" \
-    "${repo_dir}/rtl/mygpu_fury_lod_input_pipeline.v" \
-    "${repo_dir}/rtl/mygpu_fury_lod_pipeline.v" \
-    "${repo_dir}/rtl/mygpu_fury_texture_address_pipeline.v" \
-    "${TMU_RTL:-${repo_dir}/rtl/mygpu_fury_texture_unit.v}"
+"${tool_dir}/xvlog" "${tmu_sources[@]}"
 "${tool_dir}/xvlog" --sv "${repo_dir}/sim/tb_mygpu_fury_texture_overlap.sv"
 "${tool_dir}/xelab" tb_mygpu_fury_texture_overlap -mt 2 \
     --generic_top "REQUIRE_OVERLAP=${REQUIRE_OVERLAP:-1}" \

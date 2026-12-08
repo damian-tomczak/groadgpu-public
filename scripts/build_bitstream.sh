@@ -182,6 +182,7 @@ raster_rtl_dependencies=(
     "${repo_dir}/rtl/mygpu_fury_lod_input_pipeline.v"
     "${repo_dir}/rtl/mygpu_fury_lod_pipeline.v"
     "${repo_dir}/rtl/mygpu_fury_texture_address_pipeline.v"
+    "${repo_dir}/rtl/mygpu_fury_bilinear_stream.v"
     "${repo_dir}/rtl/mygpu_fury_texture_unit.v"
     "${repo_dir}/rtl/mygpu_texture_cache.v"
     "${repo_dir}/rtl/mygpu_texture_read_arbiter.v"
@@ -648,6 +649,7 @@ set fury_mip_offset_high_mem_file [file normalize [file join \$repo_dir rtl mygp
 set fury_lod_input_pipeline_rtl_file [file normalize [file join \$repo_dir rtl mygpu_fury_lod_input_pipeline.v]]
 set fury_lod_pipeline_rtl_file [file normalize [file join \$repo_dir rtl mygpu_fury_lod_pipeline.v]]
 set fury_texture_address_pipeline_rtl_file [file normalize [file join \$repo_dir rtl mygpu_fury_texture_address_pipeline.v]]
+set fury_bilinear_stream_rtl_file [file normalize [file join \$repo_dir rtl mygpu_fury_bilinear_stream.v]]
 set fury_texture_unit_rtl_file [file normalize [file join \$repo_dir rtl mygpu_fury_texture_unit.v]]
 set texture_cache_rtl_file [file normalize [file join \$repo_dir rtl mygpu_texture_cache.v]]
 set texture_read_arbiter_rtl_file [file normalize [file join \$repo_dir rtl mygpu_texture_read_arbiter.v]]
@@ -716,6 +718,7 @@ set raster_core_rtl_files [list \
     \$fury_lod_input_pipeline_rtl_file \
     \$fury_lod_pipeline_rtl_file \
     \$fury_texture_address_pipeline_rtl_file \
+    \$fury_bilinear_stream_rtl_file \
     \$fury_texture_unit_rtl_file \
     \$texture_cache_rtl_file \
     \$texture_read_arbiter_rtl_file \

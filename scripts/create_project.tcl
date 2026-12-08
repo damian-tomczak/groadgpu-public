@@ -222,6 +222,7 @@ add_files -norecurse [list \
     [file join $repo_dir rtl mygpu_fury_lod_input_pipeline.v] \
     [file join $repo_dir rtl mygpu_fury_lod_pipeline.v] \
     [file join $repo_dir rtl mygpu_fury_texture_address_pipeline.v] \
+    [file join $repo_dir rtl mygpu_fury_bilinear_stream.v] \
     [file join $repo_dir rtl mygpu_fury_texture_unit.v] \
     [file join $repo_dir rtl mygpu_texture_cache.v] \
     [file join $repo_dir rtl mygpu_texture_read_arbiter.v] \

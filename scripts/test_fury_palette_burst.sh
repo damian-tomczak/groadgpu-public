@@ -29,6 +29,7 @@ cp "${repo_dir}/rtl/mygpu_fury_mip_offset_high.mem" .
     "${repo_dir}/rtl/mygpu_fury_lod_input_pipeline.v" \
     "${repo_dir}/rtl/mygpu_fury_lod_pipeline.v" \
     "${repo_dir}/rtl/mygpu_fury_texture_address_pipeline.v" \
+    "${repo_dir}/rtl/mygpu_fury_bilinear_stream.v" \
     "${repo_dir}/rtl/mygpu_fury_texture_unit.v"
 "${tool_dir}/xvlog" --sv \
     "${repo_dir}/sim/tb_mygpu_fury_palette_burst.sv"
