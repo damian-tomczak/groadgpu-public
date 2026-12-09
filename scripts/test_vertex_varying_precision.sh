@@ -24,6 +24,7 @@ python3 -B "${repo_dir}/sim/check_vertex_varying_precision.py" --generate "${wor
     "${repo_dir}/rtl/mygpu_vertex_transform_stream.v" \
     "${repo_dir}/rtl/mygpu_vertex_transform_compact_stream.v" \
     "${repo_dir}/rtl/mygpu_viewport_transform.v" \
+    "${repo_dir}/rtl/mygpu_attribute_plane_worker.v" \
     "${repo_dir}/rtl/mygpu_varying_setup.v"
 "${tool_dir}/xvlog" -sv "${repo_dir}/sim/tb_mygpu_vertex_varying_precision.sv" \
     "${repo_dir}/sim/tb_mygpu_vertex_varying_setup.sv"

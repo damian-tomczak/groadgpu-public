@@ -228,6 +228,7 @@ add_files -norecurse [list \
     [file join $repo_dir rtl mygpu_texture_cache.v] \
     [file join $repo_dir rtl mygpu_texture_read_arbiter.v] \
     [file join $repo_dir rtl mygpu_attribute_setup.v] \
+    [file join $repo_dir rtl mygpu_attribute_plane_worker.v] \
     [file join $repo_dir rtl mygpu_varying_setup.v] \
     [file join $repo_dir rtl mygpu_framebuffer_writer.v] \
     [file join $repo_dir rtl mygpu_triangle_setup.v] \

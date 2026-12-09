@@ -188,6 +188,7 @@ raster_rtl_dependencies=(
     "${repo_dir}/rtl/mygpu_texture_cache.v"
     "${repo_dir}/rtl/mygpu_texture_read_arbiter.v"
     "${repo_dir}/rtl/mygpu_attribute_setup.v"
+    "${repo_dir}/rtl/mygpu_attribute_plane_worker.v"
     "${repo_dir}/rtl/mygpu_varying_setup.v"
     "${repo_dir}/rtl/mygpu_framebuffer_writer.v"
     "${repo_dir}/rtl/mygpu_triangle_setup.v"
@@ -656,6 +657,7 @@ set fury_texture_unit_rtl_file [file normalize [file join \$repo_dir rtl mygpu_f
 set texture_cache_rtl_file [file normalize [file join \$repo_dir rtl mygpu_texture_cache.v]]
 set texture_read_arbiter_rtl_file [file normalize [file join \$repo_dir rtl mygpu_texture_read_arbiter.v]]
 set attribute_setup_rtl_file [file normalize [file join \$repo_dir rtl mygpu_attribute_setup.v]]
+set attribute_plane_worker_rtl_file [file normalize [file join \$repo_dir rtl mygpu_attribute_plane_worker.v]]
 set varying_setup_rtl_file [file normalize [file join \$repo_dir rtl mygpu_varying_setup.v]]
 set framebuffer_writer_rtl_file [file normalize [file join \$repo_dir rtl mygpu_framebuffer_writer.v]]
 set triangle_setup_rtl_file [file normalize [file join \$repo_dir rtl mygpu_triangle_setup.v]]
@@ -726,6 +728,7 @@ set raster_core_rtl_files [list \
     \$texture_cache_rtl_file \
     \$texture_read_arbiter_rtl_file \
     \$attribute_setup_rtl_file \
+    \$attribute_plane_worker_rtl_file \
     \$varying_setup_rtl_file \
     \$framebuffer_writer_rtl_file \
     \$triangle_setup_rtl_file]

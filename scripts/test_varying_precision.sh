@@ -17,6 +17,7 @@ cd "${work_dir}"
     "${repo_dir}/rtl/mygpu_dsp_mul_pipeline.v" \
     "${repo_dir}/rtl/mygpu_abs_pair_pipeline.v" \
     "${repo_dir}/rtl/mygpu_fixed_round_pipeline.v" \
+    "${repo_dir}/rtl/mygpu_attribute_plane_worker.v" \
     "${repo_dir}/rtl/mygpu_varying_setup.v" \
     "${repo_dir}/sim/tb_mygpu_varying_precision.v"
 "${tool_dir}/xelab" tb_mygpu_varying_precision -mt 2 -s varying_precision_sim -a -R 2>&1 | tee simulation.log
