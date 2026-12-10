@@ -26,6 +26,9 @@ module tb_mygpu_renderer_control;
     integer n, k, lane, mask, last_lane=-1, grants=0;
     reg [3:0] remaining;
     reg [1:0] saved_owner;
+    reg [3:0] list_requests = 0;
+    reg [1:0] list_start_lane = 0;
+    localparam [63:0] LIST_BASE = 64'h0000_0002_8000_0000;
 
     mygpu_streaming_tile_renderer #(
         .FB_WIDTH(64), .FB_HEIGHT(32), .FB_STRIDE_BYTES(256),
@@ -79,6 +82,64 @@ module tb_mygpu_renderer_control;
             if(expected_ready!=0 && dut.frontend_araddr!==expected_held_addr)
                 $fatal(1,"address/tag mismatch n=%0d got=%h expected=%h",n,
                        dut.frontend_araddr,expected_held_addr);
+        end
+    endtask
+
+    task automatic check_tile_list_arbitration;
+        integer start_lane, request_mask, expected_lane;
+        begin
+            // Hold AXI ARVALID low to isolate the registered list request.
+            // Each empty cycle lets the AXI mux consume the previous slot.
+            force dut.backend_read_rr = list_start_lane;
+            force dut.lane0_list_read_req = list_requests[0];
+            force dut.lane1_list_read_req = list_requests[1];
+            force dut.lane2_list_read_req = list_requests[2];
+            force dut.lane3_list_read_req = list_requests[3];
+            force dut.lane0_list_read_addr = LIST_BASE;
+            force dut.lane1_list_read_addr = LIST_BASE + 64'h1000;
+            force dut.lane2_list_read_addr = LIST_BASE + 64'h2000;
+            force dut.lane3_list_read_addr = LIST_BASE + 64'h3000;
+            force dut.lane0_list_read_len = 8'd0;
+            force dut.lane1_list_read_len = 8'd1;
+            force dut.lane2_list_read_len = 8'd2;
+            force dut.lane3_list_read_len = 8'd3;
+            for (start_lane = 0; start_lane < 4; start_lane++) begin
+                list_start_lane = start_lane[1:0];
+                for (request_mask = 0; request_mask < 16; request_mask++) begin
+                    list_requests = request_mask[3:0];
+                    @(negedge clk);
+                    if (dut.backend_list_request_valid !== (request_mask != 0))
+                        $fatal(1, "list capture valid: start=%0d mask=%h", start_lane, list_requests);
+                    if (request_mask != 0) begin
+                        expected_lane = start_lane;
+                        while (!list_requests[expected_lane])
+                            expected_lane = (expected_lane + 1) % 4;
+                        if (dut.backend_list_request_lane !== expected_lane[1:0] ||
+                            dut.backend_list_request_addr !== LIST_BASE + 64'h1000 * expected_lane ||
+                            dut.backend_list_request_len !== expected_lane[7:0])
+                            $fatal(1, "list capture payload: start=%0d mask=%h expected lane=%0d",
+                                   start_lane, list_requests, expected_lane);
+                    end
+                    list_requests = 0;
+                    @(negedge clk);
+                    if (dut.backend_list_request_valid !== 1'b0)
+                        $fatal(1, "list request slot did not drain");
+                end
+            end
+            release dut.backend_read_rr;
+            release dut.lane0_list_read_req;
+            release dut.lane1_list_read_req;
+            release dut.lane2_list_read_req;
+            release dut.lane3_list_read_req;
+            release dut.lane0_list_read_addr;
+            release dut.lane1_list_read_addr;
+            release dut.lane2_list_read_addr;
+            release dut.lane3_list_read_addr;
+            release dut.lane0_list_read_len;
+            release dut.lane1_list_read_len;
+            release dut.lane2_list_read_len;
+            release dut.lane3_list_read_len;
+            $display("PASS tile-list admission: 4 starting lanes x 16 request masks, address and length");
         end
     endtask
 
@@ -159,6 +220,10 @@ module tb_mygpu_renderer_control;
         if(dut.backend_write_grant_valid || dut.backend_writer_active_q!==0)
             $fatal(1,"reset retained writer ownership");
         $display("PASS writer admission: all 15 request masks, %0d grants, hold/retire/fairness/reset",grants);
+
+        resetn=1;
+        check_tile_list_arbitration;
+        resetn=0; repeat(2) @(negedge clk);
 
         // Stall a setup AR while two different lanes request texture reads.
         // Only the first texture AR handshake may admit the second texture.

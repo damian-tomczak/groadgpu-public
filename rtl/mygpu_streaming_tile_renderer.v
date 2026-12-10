@@ -4418,56 +4418,40 @@ module mygpu_streaming_tile_renderer #(
         end
     endtask
 
-    task select_backend_write_request;
+    // Both arbiters start at their own round-robin pointer. Call only when
+    // at least one lane is requesting, so the final lane is the fallback.
+    function [1:0] pick_backend_lane;
+        input [3:0] requests;
+        input [1:0] first_lane;
         begin
-            case (backend_write_rr)
+            case (first_lane)
                 2'd0: begin
-                    if (backend_writer_active_q[0]) begin
-                        grant_backend_write_lane(2'd0);
-                    end else if (backend_writer_active_q[1]) begin
-                        grant_backend_write_lane(2'd1);
-                    end else if (backend_writer_active_q[2]) begin
-                        grant_backend_write_lane(2'd2);
-                    end else if (backend_writer_active_q[3]) begin
-                        grant_backend_write_lane(2'd3);
-                    end
+                    if      (requests[0]) pick_backend_lane = 2'd0;
+                    else if (requests[1]) pick_backend_lane = 2'd1;
+                    else if (requests[2]) pick_backend_lane = 2'd2;
+                    else                  pick_backend_lane = 2'd3;
                 end
                 2'd1: begin
-                    if (backend_writer_active_q[1]) begin
-                        grant_backend_write_lane(2'd1);
-                    end else if (backend_writer_active_q[2]) begin
-                        grant_backend_write_lane(2'd2);
-                    end else if (backend_writer_active_q[3]) begin
-                        grant_backend_write_lane(2'd3);
-                    end else if (backend_writer_active_q[0]) begin
-                        grant_backend_write_lane(2'd0);
-                    end
+                    if      (requests[1]) pick_backend_lane = 2'd1;
+                    else if (requests[2]) pick_backend_lane = 2'd2;
+                    else if (requests[3]) pick_backend_lane = 2'd3;
+                    else                  pick_backend_lane = 2'd0;
                 end
                 2'd2: begin
-                    if (backend_writer_active_q[2]) begin
-                        grant_backend_write_lane(2'd2);
-                    end else if (backend_writer_active_q[3]) begin
-                        grant_backend_write_lane(2'd3);
-                    end else if (backend_writer_active_q[0]) begin
-                        grant_backend_write_lane(2'd0);
-                    end else if (backend_writer_active_q[1]) begin
-                        grant_backend_write_lane(2'd1);
-                    end
+                    if      (requests[2]) pick_backend_lane = 2'd2;
+                    else if (requests[3]) pick_backend_lane = 2'd3;
+                    else if (requests[0]) pick_backend_lane = 2'd0;
+                    else                  pick_backend_lane = 2'd1;
                 end
                 default: begin
-                    if (backend_writer_active_q[3]) begin
-                        grant_backend_write_lane(2'd3);
-                    end else if (backend_writer_active_q[0]) begin
-                        grant_backend_write_lane(2'd0);
-                    end else if (backend_writer_active_q[1]) begin
-                        grant_backend_write_lane(2'd1);
-                    end else if (backend_writer_active_q[2]) begin
-                        grant_backend_write_lane(2'd2);
-                    end
+                    if      (requests[3]) pick_backend_lane = 2'd3;
+                    else if (requests[0]) pick_backend_lane = 2'd0;
+                    else if (requests[1]) pick_backend_lane = 2'd1;
+                    else                  pick_backend_lane = 2'd2;
                 end
             endcase
         end
-    endtask
+    endfunction
 
     task issue_backend_read_lane;
         input [1:0] lane_sel;
@@ -4514,65 +4498,17 @@ module mygpu_streaming_tile_renderer #(
         end
     endtask
 
+    wire [3:0] backend_list_requests = {
+        lane3_list_read_req, lane2_list_read_req, lane1_list_read_req, lane0_list_read_req
+    };
+
     task select_backend_list_request;
         begin
-            case (backend_read_rr)
-                2'd0: begin
-                    if (lane0_list_read_req)
-                        capture_backend_list_request(2'd0,
-                            lane0_list_read_addr, lane0_list_read_len);
-                    else if (lane1_list_read_req)
-                        capture_backend_list_request(2'd1,
-                            lane1_list_read_addr, lane1_list_read_len);
-                    else if (lane2_list_read_req)
-                        capture_backend_list_request(2'd2,
-                            lane2_list_read_addr, lane2_list_read_len);
-                    else if (lane3_list_read_req)
-                        capture_backend_list_request(2'd3,
-                            lane3_list_read_addr, lane3_list_read_len);
-                end
-                2'd1: begin
-                    if (lane1_list_read_req)
-                        capture_backend_list_request(2'd1,
-                            lane1_list_read_addr, lane1_list_read_len);
-                    else if (lane2_list_read_req)
-                        capture_backend_list_request(2'd2,
-                            lane2_list_read_addr, lane2_list_read_len);
-                    else if (lane3_list_read_req)
-                        capture_backend_list_request(2'd3,
-                            lane3_list_read_addr, lane3_list_read_len);
-                    else if (lane0_list_read_req)
-                        capture_backend_list_request(2'd0,
-                            lane0_list_read_addr, lane0_list_read_len);
-                end
-                2'd2: begin
-                    if (lane2_list_read_req)
-                        capture_backend_list_request(2'd2,
-                            lane2_list_read_addr, lane2_list_read_len);
-                    else if (lane3_list_read_req)
-                        capture_backend_list_request(2'd3,
-                            lane3_list_read_addr, lane3_list_read_len);
-                    else if (lane0_list_read_req)
-                        capture_backend_list_request(2'd0,
-                            lane0_list_read_addr, lane0_list_read_len);
-                    else if (lane1_list_read_req)
-                        capture_backend_list_request(2'd1,
-                            lane1_list_read_addr, lane1_list_read_len);
-                end
-                default: begin
-                    if (lane3_list_read_req)
-                        capture_backend_list_request(2'd3,
-                            lane3_list_read_addr, lane3_list_read_len);
-                    else if (lane0_list_read_req)
-                        capture_backend_list_request(2'd0,
-                            lane0_list_read_addr, lane0_list_read_len);
-                    else if (lane1_list_read_req)
-                        capture_backend_list_request(2'd1,
-                            lane1_list_read_addr, lane1_list_read_len);
-                    else if (lane2_list_read_req)
-                        capture_backend_list_request(2'd2,
-                            lane2_list_read_addr, lane2_list_read_len);
-                end
+            case (pick_backend_lane(backend_list_requests, backend_read_rr))
+                2'd0: capture_backend_list_request(2'd0, lane0_list_read_addr, lane0_list_read_len);
+                2'd1: capture_backend_list_request(2'd1, lane1_list_read_addr, lane1_list_read_len);
+                2'd2: capture_backend_list_request(2'd2, lane2_list_read_addr, lane2_list_read_len);
+                2'd3: capture_backend_list_request(2'd3, lane3_list_read_addr, lane3_list_read_len);
             endcase
         end
     endtask
@@ -4748,8 +4684,9 @@ module mygpu_streaming_tile_renderer #(
                     backend_write_grant_valid <= 1'b0;
                     backend_write_rr <= backend_write_grant_lane + 2'd1;
                 end
-            end else if (backend_status_valid_q) begin
-                select_backend_write_request();
+            end else if (backend_status_valid_q && (|backend_writer_active_q)) begin
+                grant_backend_write_lane(pick_backend_lane(backend_writer_active_q,
+                                                           backend_write_rr));
             end
         end
     endtask
@@ -4761,8 +4698,7 @@ module mygpu_streaming_tile_renderer #(
             // the later AR handshake, so this stage preserves grant semantics.
             if (!backend_list_request_valid &&
                 !(m_axi_arvalid && backend_ar_lane[3:2] == 2'b00) &&
-                (lane0_list_read_req || lane1_list_read_req ||
-                 lane2_list_read_req || lane3_list_read_req)) begin
+                (|backend_list_requests)) begin
                 select_backend_list_request();
             end
 
