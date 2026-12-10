@@ -306,24 +306,11 @@ module mygpu_streaming_tile_renderer #(
         {{(ADDR_WIDTH-32){1'b0}}, 32'h9500_0000};
     localparam integer TILE_PAGE_BEATS = 4;
     localparam integer TILE_PAGE_WORD_WIDTH = DATA_WIDTH * TILE_PAGE_BEATS;
-    localparam integer TILE_PAGE_ADDR_SHIFT = 6;
-    localparam integer TILE_PAGE_MAX_ENTRIES_INT = 14;
-    localparam integer TILE_PAGE_ENTRY_BITS =
-        TILE_PAGE_MAX_ENTRIES_INT * 32;
-    localparam integer TILE_PAGE_LINK_WIDTH = 32;
-    localparam integer TILE_PAGE_META_WIDTH = 4 + TILE_PAGE_LINK_WIDTH;
-    localparam integer TILE_PAGE_META_PAD_WIDTH =
-        TILE_PAGE_WORD_WIDTH - TILE_PAGE_ENTRY_BITS - TILE_PAGE_META_WIDTH;
-    localparam integer TILE_PAGE_FINAL_BEAT_BASE =
-        DATA_WIDTH * (TILE_PAGE_BEATS - 1);
-    localparam integer TILE_PAGE_FINAL_COUNT_LSB =
-        TILE_PAGE_ENTRY_BITS + TILE_PAGE_LINK_WIDTH -
-        TILE_PAGE_FINAL_BEAT_BASE;
-    localparam integer TILE_PAGE_FINAL_NEXT_LSB =
-        TILE_PAGE_ENTRY_BITS - TILE_PAGE_FINAL_BEAT_BASE;
+    localparam [3:0] TILE_PAGE_MAX_ENTRIES = 4'd14;
+    localparam integer TILE_PAGE_ENTRY_BITS = TILE_PAGE_MAX_ENTRIES * 32;
     localparam [1:0] TILE_PAGE_LAST_BEAT = TILE_PAGE_BEATS - 1;
     localparam [31:0] TILE_PAGE_NULL = 32'hffff_ffff;
-    localparam [3:0] TILE_PAGE_MAX_ENTRIES = 4'd14;
+    localparam [STRB_WIDTH-1:0] FULL_WRITE_STRB = {STRB_WIDTH{1'b1}};
 
     localparam [1:0] AXI_RESP_OKAY = 2'b00;
     localparam [TILE_INDEX_WIDTH-1:0] TILE_LAST = TILE_COUNT - 1;
@@ -660,29 +647,6 @@ module mygpu_streaming_tile_renderer #(
     reg setup_geom_done_seen;
     reg setup_varying_done_seen;
     reg setup_record_valid;
-
-    function [31:0] select_list_entry;
-        input [TILE_PAGE_WORD_WIDTH-1:0] word;
-        input [3:0] slot;
-        begin
-            case (slot)
-                4'd0: select_list_entry = word[31:0];
-                4'd1: select_list_entry = word[63:32];
-                4'd2: select_list_entry = word[95:64];
-                4'd3: select_list_entry = word[127:96];
-                4'd4: select_list_entry = word[159:128];
-                4'd5: select_list_entry = word[191:160];
-                4'd6: select_list_entry = word[223:192];
-                4'd7: select_list_entry = word[255:224];
-                4'd8: select_list_entry = word[287:256];
-                4'd9: select_list_entry = word[319:288];
-                4'd10: select_list_entry = word[351:320];
-                4'd11: select_list_entry = word[383:352];
-                4'd12: select_list_entry = word[415:384];
-                default: select_list_entry = word[447:416];
-            endcase
-        end
-    endfunction
 
     function [TILE_PAGE_WORD_WIDTH-1:0] insert_list_entry;
         input [TILE_PAGE_WORD_WIDTH-1:0] word;
@@ -1521,7 +1485,6 @@ module mygpu_streaming_tile_renderer #(
         state == ST_FLUSH_PARTIAL_AW ||
         state == ST_FLUSH_PARTIAL_W ||
         state == ST_FLUSH_PARTIAL_B;
-    wire [STRB_WIDTH-1:0] flush_list_wstrb = {STRB_WIDTH{1'b1}};
 
     function [DATA_WIDTH-1:0] setup_write_data_for_beat;
         input [3:0] beat;
@@ -1588,34 +1551,23 @@ module mygpu_streaming_tile_renderer #(
             endcase
         end
     endfunction
-    wire [TILE_PAGE_WORD_WIDTH-1:0] list_write_data;
-    wire [TILE_PAGE_WORD_WIDTH-1:0] partial_page_write_data;
+
+    // Binning emits a full page. The final flush records how many entries
+    // are valid in the remaining page. Both start with an end-of-list link.
+    wire [3:0] page_write_entry_count =
+        state_flush_list ? tile_cursor_read[3:0] : TILE_PAGE_MAX_ENTRIES;
+    wire [TILE_PAGE_WORD_WIDTH-1:0] page_write_data;
     mygpu_tile_page_pack #(
         .DATA_WIDTH(DATA_WIDTH),
         .PAGE_BEATS(TILE_PAGE_BEATS),
-        .PAGE_ENTRIES(TILE_PAGE_MAX_ENTRIES_INT)
-    ) full_page_pack (
+        .PAGE_ENTRIES(TILE_PAGE_MAX_ENTRIES)
+    ) tile_page_pack (
         .entries(pending_word_read[TILE_PAGE_ENTRY_BITS-1:0]),
-        .entry_count(TILE_PAGE_MAX_ENTRIES),
+        .entry_count(page_write_entry_count),
         .next_page(TILE_PAGE_NULL),
-        .page(list_write_data)
+        .page(page_write_data)
     );
 
-    mygpu_tile_page_pack #(
-        .DATA_WIDTH(DATA_WIDTH),
-        .PAGE_BEATS(TILE_PAGE_BEATS),
-        .PAGE_ENTRIES(TILE_PAGE_MAX_ENTRIES_INT)
-    ) partial_page_pack (
-        .entries(pending_word_read[TILE_PAGE_ENTRY_BITS-1:0]),
-        .entry_count(tile_cursor_read[3:0]),
-        .next_page(TILE_PAGE_NULL),
-        .page(partial_page_write_data)
-    );
-
-    wire [TILE_PAGE_WORD_WIDTH-1:0] page_write_data =
-        state_flush_list ? partial_page_write_data : list_write_data;
-    wire [STRB_WIDTH-1:0] scratch_wstrb =
-        state_flush_list ? flush_list_wstrb : {STRB_WIDTH{1'b1}};
     // enqueue_wc_write consumes the address only when the combiner is empty,
     // which is necessarily beat zero.  Later beats are validated by their
     // local sequence number, so rebuilding base + beat*16 here only created a
@@ -1623,8 +1575,6 @@ module mygpu_streaming_tile_renderer #(
     wire [ADDR_WIDTH-1:0] wc_candidate_addr = page_write_base_addr;
     wire [DATA_WIDTH-1:0] wc_candidate_data =
         select_page_beat(page_write_data, page_write_beat);
-    wire [STRB_WIDTH-1:0] wc_candidate_strb =
-        state_flush_list ? flush_list_wstrb : {STRB_WIDTH{1'b1}};
     wire [31:0] wc_candidate_error_code =
         state_flush_list ? ERR_TILE_LIST_FLUSH_B : ERR_BIN_LIST_B;
     wire [DATA_WIDTH-1:0] link_patch_wdata = {
@@ -1673,20 +1623,20 @@ module mygpu_streaming_tile_renderer #(
         if (wc_enqueue_state && wc_can_append) begin
             if (!wc_valid) begin
                 wc_data0 <= wc_candidate_data;
-                wc_strb0 <= wc_candidate_strb;
+                wc_strb0 <= FULL_WRITE_STRB;
             end else begin
                 case (wc_count)
                     3'd1: begin
                         wc_data1 <= wc_candidate_data;
-                        wc_strb1 <= wc_candidate_strb;
+                        wc_strb1 <= FULL_WRITE_STRB;
                     end
                     3'd2: begin
                         wc_data2 <= wc_candidate_data;
-                        wc_strb2 <= wc_candidate_strb;
+                        wc_strb2 <= FULL_WRITE_STRB;
                     end
                     default: begin
                         wc_data3 <= wc_candidate_data;
-                        wc_strb3 <= wc_candidate_strb;
+                        wc_strb3 <= FULL_WRITE_STRB;
                     end
                 endcase
             end
@@ -3067,7 +3017,7 @@ module mygpu_streaming_tile_renderer #(
         fb_clear_axi_active ? fb_clear_m_axi_wstrb :
         state_page_link ? link_patch_wstrb :
         state_wc_flush ? wc_wstrb :
-        scratch_wstrb;
+        FULL_WRITE_STRB;
     assign m_axi_wlast = geometry_trace_busy ? geometry_trace_m_axi_wlast :
         backend_write_active ? backend_m_axi_wlast :
         fb_clear_axi_active ? fb_clear_m_axi_wlast :

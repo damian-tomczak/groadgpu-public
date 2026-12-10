@@ -2,6 +2,7 @@
 
 module tb_mygpu_direct_geometry_stream #(parameter integer TEST_FRACTIONS = 0);
     localparam [63:0] TARGET_BASE = 64'h0000_0000_9000_0000;
+    localparam [63:0] TILE_LIST_BASE = 64'h0000_0000_9500_0000;
     localparam integer MEM_WORDS = 8192;
     localparam integer TRACE_VERTEX_MEMORY_BASE = 4096;
     localparam integer TRACE_PRIMITIVE_MEMORY_BASE = 6144;
@@ -187,6 +188,38 @@ module tb_mygpu_direct_geometry_stream #(parameter integer TEST_FRACTIONS = 0);
             end
         end
     endfunction
+
+    // Both tiles receive triangles 0..14. Their first 14 entries fill pages
+    // 0 and 1; each link must lead to its own one-entry tail in DDR.
+    task check_ddr_tile_lists;
+        integer head, slot, base_word;
+        reg [31:0] tail;
+        reg [1:0] tails_seen;
+        begin
+            tails_seen = 2'b00;
+            for (head = 0; head < 2; head = head + 1) begin
+                base_word = memory_index(TILE_LIST_BASE + 64 * head);
+                if (memory[base_word + 3][99:96] !== 4'd14)
+                    $fatal(1, "full DDR page %0d: expected 14 entries", head);
+                for (slot = 0; slot < 14; slot = slot + 1)
+                    if (memory[base_word + slot/4][32*(slot%4) +: 32] !== slot)
+                        $fatal(1, "full DDR page %0d: wrong triangle in slot %0d", head, slot);
+
+                tail = memory[base_word + 3][95:64];
+                if (tail !== 32'd2 && tail !== 32'd3)
+                    $fatal(1, "full DDR page %0d: unexpected next page %h", head, tail);
+                tails_seen[tail - 2] = 1'b1;
+                base_word = memory_index(TILE_LIST_BASE + 64 * tail);
+                if (memory[base_word][31:0] !== 32'd14 ||
+                    memory[base_word + 3][99:96] !== 4'd1 ||
+                    memory[base_word + 3][95:64] !== 32'hffff_ffff)
+                    $fatal(1, "DDR tail %0d: expected triangle 14, count 1 and null link", tail);
+            end
+            if (tails_seen !== 2'b11)
+                $fatal(1, "DDR tile lists share a tail");
+            $display("PASS DDR tile lists: 30 ordered entries, two full pages and two distinct tails");
+        end
+    endtask
 
     function [255:0] screen_vertex;
         input signed [15:0] x_q12_4;
@@ -582,6 +615,7 @@ module tb_mygpu_direct_geometry_stream #(parameter integer TEST_FRACTIONS = 0);
                      debug_page_partial_count);
             $finish;
         end
+        check_ddr_tile_lists;
         if (pending_write_count != 2 * TRIANGLE_REPETITIONS ||
             stream_accept_count != 4 * TRIANGLE_REPETITIONS ||
             stream_commit_count != stream_accept_count)
