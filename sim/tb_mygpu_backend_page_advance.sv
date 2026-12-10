@@ -12,7 +12,10 @@ module tb_mygpu_backend_page_advance;
     reg [31:0] triangle_limit=1000, id_base=100;
     integer invalid_position=-1;
     reg [511:0] pages[0:2];
+    // Paged jobs must fetch IDs from DDR even when the inline bus has data.
+    wire [511:0] inline_list_data = count <= 32'd14 ? pages[0] : {16{32'hcafe_dead}};
     wire list_req, list_ready, setup_req, done, error;
+    wire skipped_write;
     wire [63:0] list_addr;
     wire [7:0] list_len;
     wire [31:0] setup_id, error_code;
@@ -143,6 +146,8 @@ module tb_mygpu_backend_page_advance;
         cycle++;
         rng<={rng[30:0],rng[31]^rng[21]^rng[1]^rng[0]};
         if(cycle>100000 || (error && invalid_position<0)) $fatal(1,"page consumer error=%0d state=%0d",error_code,dut.state);
+        if (count == 0 && (list_req || setup_req || awvalid || wvalid))
+            $fatal(1, "empty tile issued a list, setup or framebuffer request");
         if(setup_req && setup_id >= triangle_limit)
             $fatal(1,"out-of-range setup request id=%h limit=%h",setup_id,triangle_limit);
         if(promoted) promotions++;
@@ -194,7 +199,7 @@ module tb_mygpu_backend_page_advance;
         .clk(clk),.resetn(resetn),.tmu_clk(clk),.tmu_resetn(resetn),.start(start),
         .clear_color(32'hff808080),.target_base_addr(64'h90000000),.framebuffer_stride_bytes(32'd2560),
         .tile_list_base_addr(64'h95000000),.start_tile_index(12'd0),.start_tile_col(7'd0),.start_tile_row(6'd0),
-        .start_tile_count(count),.start_tile_offset(32'd0),.start_small_list_data(pages[0]),.triangle_count(triangle_limit),
+        .start_tile_count(count),.start_tile_offset(32'd0),.start_small_list_data(inline_list_data),.triangle_count(triangle_limit),
         .fragment_probe_enable(1'b0),.fragment_probe_x(11'd0),.fragment_probe_y(10'd0),
         .texture_cache_flush(1'b0),.texture_mem_read_req(texture_mem_req),
         .texture_mem_read_grant(1'b0),.texture_mem_read_rdata(128'd0),
@@ -205,7 +210,7 @@ module tb_mygpu_backend_page_advance;
         .setup_rdata(setup_data),.setup_rresp(2'd0),.setup_rlast(setup_last),.setup_rvalid(setup_valid),
         .m_axi_awvalid(awvalid),.m_axi_awready(awready),.m_axi_wvalid(wvalid),.m_axi_wready(wready),
         .m_axi_wlast(wlast),.m_axi_bvalid(bvalid),.m_axi_bresp(2'd0),.m_axi_bready(bready),
-        .done(done),.error(error),.debug_error_code(error_code),.tile_prefetch_next_hit(promoted)
+        .done(done),.error(error),.skipped_write(skipped_write),.debug_error_code(error_code),.tile_prefetch_next_hit(promoted)
     );
     initial begin
         repeat(8) @(negedge clk); resetn=1;
@@ -239,15 +244,17 @@ module tb_mygpu_backend_page_advance;
         $display("PASS backend setup precision transport: Q8/Q16/Q8/Q16, slots0/16/0/16, real raster capture");
         $display("PASS backend RGBA precision transport: colorQ8/legacy/legacy/Q8, all signed planes, random response gaps, %0d stable-job checks",color_hold_checks);
         precision_phase=0;
-        for(integer test=0;test<5;test++) begin
+        for(integer test=0;test<6;test++) begin
             reg [31:0] bad_id;
             resetn=0;
             repeat(8) @(negedge clk);
             resetn=1;
             repeat(12) @(negedge clk);
             count=test<2 ? 14 : 29;
+            // A signed or narrowed count would treat this paged list as inline.
+            if (test == 5) count = 32'h8000_0001;
             case(test)
-                0: invalid_position=0;
+                0,5: invalid_position=0;
                 1,2: invalid_position=13;
                 3: invalid_position=14;
                 4: invalid_position=28;
@@ -257,6 +264,7 @@ module tb_mygpu_backend_page_advance;
             bad_id=test%2 ? 32'hffff_ffff : triangle_limit;
             seen=0; grants=0; promotions=0; delay_mode=test%2;
             load_pages();
+            if (test == 5) pages[0][448 +: 32] = 32'hffff_ffff;
             pages[invalid_position/14][(invalid_position%14)*32 +: 32]=bad_id;
             start=1; @(negedge clk); start=0;
             wait(error); @(negedge clk);
@@ -266,9 +274,18 @@ module tb_mygpu_backend_page_advance;
                     invalid_position,dut.debug_error_list_pos,dut.debug_error_tri_index,error_code,seen);
             // Finish any list prefetch on the still-powered AXI response model.
             wait(!list_req && !list_active && !list_valid);
+            if (test == 5 && grants != 1)
+                $fatal(1, "full-width count expected one DDR read before first-entry fault, got %0d", grants);
             $display("PASS list range fault at slot %0d of %0d, tri=%h limit=%h",
                 invalid_position,count,bad_id,triangle_limit);
         end
+        resetn=0; repeat(8) @(negedge clk);
+        count=0; invalid_position=-1; seen=0; grants=0; resetn=1;
+        repeat(12) @(negedge clk);
+        start=1; @(negedge clk); start=0;
+        wait(skipped_write); wait(done); @(negedge clk);
+        if (seen != 0 || grants != 0 || error) $fatal(1,"empty tile did not retire cleanly");
+        $display("PASS empty tile: no setup, DDR read or framebuffer write");
         $display("PASS backend page handoff: 14/15/28/29 entries, prefetched and delayed successor");
         $finish;
     end

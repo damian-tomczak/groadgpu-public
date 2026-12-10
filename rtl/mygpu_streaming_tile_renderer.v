@@ -5313,7 +5313,7 @@ module mygpu_streaming_tile_renderer #(
             debug_frontend_vertex_cache_hit_event_q <= 1'b0;
             debug_frontend_vertex_cache_miss_event_q <= 1'b0;
             if (debug_tile_dispatch_event_q) begin
-                if (debug_tile_dispatch_count_q <= 32'd14) begin
+                if (debug_tile_dispatch_count_q <= TILE_PAGE_MAX_ENTRIES) begin
                     debug_small_tile_count <=
                         debug_small_tile_count + 32'd1;
                     debug_small_tile_entries <=
@@ -6612,8 +6612,9 @@ module mygpu_streaming_tile_renderer #(
                     // Classify this BRAM tuple once, before the page-address
                     // request and its tagged result can affect the FSM.
                     flush_partial_nonempty_q <= tile_metadata_count_rdata != 32'd0;
-                    flush_partial_write_page_q <= tile_metadata_count_rdata > 32'd14 &&
-                                                  tile_metadata_cursor_rdata != 32'd0;
+                    flush_partial_write_page_q <=
+                        tile_metadata_count_rdata > TILE_PAGE_MAX_ENTRIES &&
+                        tile_metadata_cursor_rdata != 32'd0;
                     state <= ST_FLUSH_PARTIAL_DECODE;
                 end
 

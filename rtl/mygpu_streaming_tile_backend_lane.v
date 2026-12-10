@@ -179,20 +179,8 @@ module mygpu_streaming_tile_backend_lane #(
 
     localparam integer TILE_PIXELS = TILE_WIDTH * TILE_HEIGHT;
     localparam integer TILE_BANK_PIXELS = TILE_PIXELS / 4;
-    localparam integer TILE_PAGE_MAX_ENTRIES_INT = 14;
-    localparam integer TILE_PAGE_ENTRY_BITS =
-        TILE_PAGE_MAX_ENTRIES_INT * 32;
-    localparam integer TILE_PAGE_LINK_WIDTH = 32;
-    localparam integer TILE_PAGE_FINAL_BEAT_BASE =
-        DATA_WIDTH * (TILE_PAGE_BEATS - 1);
-    localparam integer TILE_PAGE_FINAL_COUNT_LSB =
-        TILE_PAGE_ENTRY_BITS + TILE_PAGE_LINK_WIDTH -
-        TILE_PAGE_FINAL_BEAT_BASE;
-    localparam integer TILE_PAGE_FINAL_NEXT_LSB =
-        TILE_PAGE_ENTRY_BITS - TILE_PAGE_FINAL_BEAT_BASE;
-    localparam [1:0] TILE_PAGE_LAST_BEAT = TILE_PAGE_BEATS - 1;
+    localparam [31:0] INLINE_LIST_CAPACITY = 32'd14;
     localparam [31:0] TILE_PAGE_NULL = 32'hffff_ffff;
-    localparam [3:0] TILE_PAGE_MAX_ENTRIES = 4'd14;
     localparam [1:0] AXI_RESP_OKAY = 2'b00;
     localparam [3:0] TILE_LAST_X = TILE_WIDTH - 1;
     localparam [3:0] TILE_LAST_Y = TILE_HEIGHT - 1;
@@ -234,10 +222,13 @@ module mygpu_streaming_tile_backend_lane #(
     reg [31:0] list_pos;
     reg [31:0] next_list_pos;
     reg [31:0] tile_list_end;
-    reg tile_small_list;
-    reg [TILE_PAGE_WORD_WIDTH-1:0] tile_small_list_data;
-    wire [TILE_PAGE_WORD_WIDTH-1:0] tile_list_cache_data;
-    wire tile_list_cache_valid;
+    // A tile job carries up to one page of triangle IDs inline.
+    // Longer lists are read from linked pages in DDR.
+    wire start_list_is_inline = start_tile_count <= INLINE_LIST_CAPACITY;
+    reg list_is_inline_q;
+    reg [TILE_PAGE_WORD_WIDTH-1:0] inline_list_data_q;
+    wire [TILE_PAGE_WORD_WIDTH-1:0] current_page_data;
+    wire current_page_valid;
     wire [31:0] tile_page_index;
     wire [31:0] tile_page_next;
     wire [3:0] tile_page_entry_count;
@@ -479,12 +470,12 @@ module mygpu_streaming_tile_backend_lane #(
         setup_max_y_reg[9:0] < tile_max_y_abs ?
             setup_max_y_reg[9:0] : tile_max_y_abs;
 
-    wire [31:0] tile_list_cached_entry =
-        select_list_entry(tile_list_cache_data, tile_page_entry_index);
-    wire [31:0] tile_list_small_entry =
-        select_list_entry(tile_small_list_data, next_list_pos[3:0]);
-    wire [31:0] tile_list_selected_entry = tile_small_list ?
-        tile_list_small_entry : tile_list_cached_entry;
+    wire [31:0] current_page_entry =
+        select_list_entry(current_page_data, tile_page_entry_index);
+    wire [31:0] inline_list_entry =
+        select_list_entry(inline_list_data_q, next_list_pos[3:0]);
+    wire [31:0] tile_list_selected_entry = list_is_inline_q ?
+        inline_list_entry : current_page_entry;
 
     // Select the next ID while the previous primitive is in setup or raster.
     // The first inline ID is available at start. DDR pages are selected in
@@ -509,8 +500,8 @@ module mygpu_streaming_tile_backend_lane #(
     assign raster_active = state == B_RASTER_START || state == B_RASTER_WAIT;
 
     wire tile_page_current_access =
-        state == B_LIST_CHECK && !tile_small_list &&
-        list_pos != tile_list_end && tile_list_cache_valid;
+        state == B_LIST_CHECK && !list_is_inline_q &&
+        list_pos != tile_list_end && current_page_valid;
 
     // Capture the setup-cache command beside its producer. This preserves the
     // request/grant protocol while keeping the lane FSM decode out of the
@@ -562,13 +553,13 @@ module mygpu_streaming_tile_backend_lane #(
         .clk(clk),
         .resetn(resetn_local),
         .start(start),
-        .enable(start_tile_count > 32'd14),
+        .enable(!start_list_is_inline),
         .list_base_addr(tile_list_base_addr),
         .first_page_index(start_tile_offset),
         .advance_page(tile_page_advance),
         .current_access(tile_page_current_access),
-        .current_valid(tile_list_cache_valid),
-        .current_data(tile_list_cache_data),
+        .current_valid(current_page_valid),
+        .current_data(current_page_data),
         .current_page_index(tile_page_index),
         .current_next_page(tile_page_next),
         .current_entry_count(tile_page_entry_count),
@@ -1060,7 +1051,7 @@ module mygpu_streaming_tile_backend_lane #(
             tile_offset_q <= start_tile_offset;
             tile_x_base_q <= {start_tile_col, 4'b0000};
             tile_y_base_q <= {start_tile_row, 4'b0000};
-            tile_small_list_data <= start_small_list_data;
+            inline_list_data_q <= start_small_list_data;
         end
     end
 
@@ -1177,7 +1168,7 @@ module mygpu_streaming_tile_backend_lane #(
             list_pos <= 32'd0;
             next_list_pos <= 32'd0;
             tile_list_end <= 32'd0;
-            tile_small_list <= 1'b0;
+            list_is_inline_q <= 1'b0;
             tile_page_entry_index <= 4'd0;
             tri_index <= 32'd0;
             tile_page_advance <= 1'b0;
@@ -1234,7 +1225,7 @@ module mygpu_streaming_tile_backend_lane #(
                         list_pos <= 32'd0;
                         next_list_pos <= 32'd0;
                         tile_list_end <= start_tile_count;
-                        tile_small_list <= start_tile_count <= 32'd14;
+                        list_is_inline_q <= start_list_is_inline;
                         tile_page_entry_index <= 4'd0;
                         tri_index <= 32'd0;
                         setup_fill_beat <= 4'd0;
@@ -1261,12 +1252,12 @@ module mygpu_streaming_tile_backend_lane #(
                         // this edge. Its old current_valid/data still name the
                         // exhausted page; do not latch entry zero from it.
                         state <= B_LIST_CHECK;
-                    end else if (tile_small_list) begin
+                    end else if (list_is_inline_q) begin
                         next_list_pos <= list_pos + 32'd1;
                         state <= B_LIST_APPLY;
                     end else if (tile_page_index == TILE_PAGE_NULL) begin
                         enter_lane_error;
-                    end else if (tile_list_cache_valid) begin
+                    end else if (current_page_valid) begin
                         next_list_pos <= list_pos + 32'd1;
                         state <= B_LIST_APPLY;
                     end else begin
@@ -1278,7 +1269,7 @@ module mygpu_streaming_tile_backend_lane #(
                     tri_index <= tile_list_word;
                     // Preselect the successor, but keep the current page until
                     // this primitive retires. Errors still report list_pos.
-                    if (!tile_small_list)
+                    if (!list_is_inline_q)
                         tile_page_entry_index <= tile_page_last_entry_q ?
                             4'd0 : tile_page_entry_index + 4'd1;
                     if (!tile_list_word_in_range_q) begin
@@ -1289,7 +1280,7 @@ module mygpu_streaming_tile_backend_lane #(
                 end
 
                 B_LIST_AR: begin
-                    if (tile_list_cache_valid) begin
+                    if (current_page_valid) begin
                         state <= B_LIST_CHECK;
                     end else begin
                         state <= B_LIST_R;
@@ -1297,7 +1288,7 @@ module mygpu_streaming_tile_backend_lane #(
                 end
 
                 B_LIST_R: begin
-                    if (tile_list_cache_valid) begin
+                    if (current_page_valid) begin
                         tile_page_entry_index <= 4'd0;
                         state <= B_LIST_CHECK;
                     end
@@ -1353,7 +1344,7 @@ module mygpu_streaming_tile_backend_lane #(
 
                 B_NEXT_PRIM: begin
                     list_pos <= next_list_pos;
-                    tile_page_advance <= !tile_small_list && tile_page_last_entry_q;
+                    tile_page_advance <= !list_is_inline_q && tile_page_last_entry_q;
                     state <= B_LIST_CHECK;
                 end
 
