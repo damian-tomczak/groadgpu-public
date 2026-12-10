@@ -3,6 +3,7 @@
 module tb_mygpu_tile_store_bram;
 
     localparam signed [31:0] DEPTH_CLEAR = 32'sh7fff_ffff;
+    localparam [31:0] MASK_TEST_COLOR = 32'hffa0_30b0;
 
     reg clk = 1'b0;
     reg resetn = 1'b0;
@@ -49,6 +50,7 @@ module tb_mygpu_tile_store_bram;
     reg [31:0] write_color2 = 32'd0;
     reg [31:0] write_color3 = 32'd0;
     wire [127:0] flush_read_data;
+    wire [3:0] flush_read_valid_mask;
 
     always #5 clk = ~clk;
 
@@ -94,21 +96,20 @@ module tb_mygpu_tile_store_bram;
         .raster_write_depth3(write_depth3),
         .raster_write_color3(write_color3),
         .flush_read_index(flush_read_index),
-        .flush_read_data(flush_read_data)
+        .flush_read_data(flush_read_data),
+        .flush_read_valid_mask(flush_read_valid_mask)
     );
 
     task write_quad;
         input [5:0] addr;
+        input [3:0] bank_mask;
         input [31:0] color0;
         input [31:0] color1;
         input [31:0] color2;
         input [31:0] color3;
         begin
             @(negedge clk);
-            write_en0 = 1'b1;
-            write_en1 = 1'b1;
-            write_en2 = 1'b1;
-            write_en3 = 1'b1;
+            {write_en3, write_en2, write_en1, write_en0} = bank_mask;
             write_depth_en0 = 1'b1;
             write_depth_en1 = 1'b1;
             write_depth_en2 = 1'b1;
@@ -145,14 +146,35 @@ module tb_mygpu_tile_store_bram;
         end
     endtask
 
+    task check_partial_flush;
+        input [7:0] index;
+        input [3:0] expected_mask;
+        integer pixel;
+        begin
+            @(negedge clk);
+            flush_read_index = index;
+            repeat (2) @(posedge clk);
+            #1;
+            if (flush_read_valid_mask !== expected_mask)
+                $fatal(1, "index %0d: expected mask %b, got %b",
+                       index, expected_mask, flush_read_valid_mask);
+            for (pixel = 0; pixel < 4; pixel = pixel + 1)
+                if (flush_read_data[pixel*32 +: 32] !==
+                    (expected_mask[pixel] ? MASK_TEST_COLOR : clear_color))
+                    $fatal(1, "index %0d: wrong color at pixel %0d", index, pixel);
+        end
+    endtask
+
+    integer column;
+    reg [3:0] even_mask, odd_mask;
     initial begin
         repeat (3) @(posedge clk);
         @(negedge clk);
         resetn = 1'b1;
 
-        write_quad(6'd0, 32'hff00_1000, 32'hff00_1001,
+        write_quad(6'd0, 4'b1111, 32'hff00_1000, 32'hff00_1001,
                    32'hff00_1010, 32'hff00_1011);
-        write_quad(6'd1, 32'hff00_1002, 32'hff00_1003,
+        write_quad(6'd1, 4'b1111, 32'hff00_1002, 32'hff00_1003,
                    32'hff00_1012, 32'hff00_1013);
 
         @(negedge clk);
@@ -224,6 +246,22 @@ module tb_mygpu_tile_store_bram;
         #1;
         if (flush_read_data !== {4{clear_color}})
             fail("valid-bit clear hides stale BRAM pixels");
+
+        // Use a fresh pair of rows for each column. Only that column is
+        // valid on the even row; the other three are valid on the odd row.
+        for (column = 0; column < 4; column = column + 1) begin
+            @(negedge clk);
+            flush_mode = 1'b0;
+            even_mask = 4'b0001 << column;
+            odd_mask = ~even_mask;
+            write_quad(8*column, {odd_mask[1:0], even_mask[1:0]},
+                       MASK_TEST_COLOR, MASK_TEST_COLOR, MASK_TEST_COLOR, MASK_TEST_COLOR);
+            write_quad(8*column + 1, {odd_mask[3:2], even_mask[3:2]},
+                       MASK_TEST_COLOR, MASK_TEST_COLOR, MASK_TEST_COLOR, MASK_TEST_COLOR);
+            flush_mode = 1'b1;
+            check_partial_flush(32*column, even_mask);
+            check_partial_flush(32*column + 16, odd_mask);
+        end
 
         $display("PASS banked BRAM tile color/Z store and four-pixel flush");
         $finish;

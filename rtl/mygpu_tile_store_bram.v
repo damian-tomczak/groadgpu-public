@@ -177,27 +177,17 @@ module mygpu_tile_store_bram #(
     output reg [127:0] watch_data
 );
 
-    wire [5:0] flush_bank_addr0 = {
+    wire [5:0] flush_addr_a = {
         flush_read_index[7:5], flush_read_index[3:1]
     };
-    wire [5:0] flush_bank_addr1 = flush_bank_addr0 + 6'd1;
+    wire [5:0] flush_addr_b = flush_addr_a + 6'd1;
 
-    wire flush_valid00;
-    wire [31:0] flush_color00;
-    wire flush_valid01;
-    wire [31:0] flush_color01;
-    wire flush_valid10;
-    wire [31:0] flush_color10;
-    wire flush_valid11;
-    wire [31:0] flush_color11;
-    wire flush_valid20;
-    wire [31:0] flush_color20;
-    wire flush_valid21;
-    wire [31:0] flush_color21;
-    wire flush_valid30;
-    wire [31:0] flush_color30;
-    wire flush_valid31;
-    wire [31:0] flush_color31;
+    // Bank index is {y[0], x[0]} within each 2x2 quad. In a four-pixel
+    // writeback beat, port A reads the first quad and port B reads the next.
+    wire [31:0] flush_color_a [0:3];
+    wire [31:0] flush_color_b [0:3];
+    wire [3:0] flush_valid_a;
+    wire [3:0] flush_valid_b;
     reg flush_y_odd_q;
     wire [3:0] bank_watch_valid;
     wire [127:0] bank_watch_data0, bank_watch_data1;
@@ -214,17 +204,17 @@ module mygpu_tile_store_bram #(
     end
 
     wire [31:0] flush_pixel0 = flush_y_odd_q ?
-        (flush_valid20 ? flush_color20 : clear_color) :
-        (flush_valid00 ? flush_color00 : clear_color);
+        (flush_valid_a[2] ? flush_color_a[2] : clear_color) :
+        (flush_valid_a[0] ? flush_color_a[0] : clear_color);
     wire [31:0] flush_pixel1 = flush_y_odd_q ?
-        (flush_valid30 ? flush_color30 : clear_color) :
-        (flush_valid10 ? flush_color10 : clear_color);
+        (flush_valid_a[3] ? flush_color_a[3] : clear_color) :
+        (flush_valid_a[1] ? flush_color_a[1] : clear_color);
     wire [31:0] flush_pixel2 = flush_y_odd_q ?
-        (flush_valid21 ? flush_color21 : clear_color) :
-        (flush_valid01 ? flush_color01 : clear_color);
+        (flush_valid_b[2] ? flush_color_b[2] : clear_color) :
+        (flush_valid_b[0] ? flush_color_b[0] : clear_color);
     wire [31:0] flush_pixel3 = flush_y_odd_q ?
-        (flush_valid31 ? flush_color31 : clear_color) :
-        (flush_valid11 ? flush_color11 : clear_color);
+        (flush_valid_b[3] ? flush_color_b[3] : clear_color) :
+        (flush_valid_b[1] ? flush_color_b[1] : clear_color);
     reg [DATA_WIDTH-1:0] flush_read_data_q;
 
     assign flush_read_data = flush_read_data_q;
@@ -245,8 +235,8 @@ module mygpu_tile_store_bram #(
             flush_pixel3, flush_pixel2, flush_pixel1, flush_pixel0
         };
         flush_read_valid_mask <= flush_y_odd_q ?
-            {flush_valid31, flush_valid21, flush_valid30, flush_valid20} :
-            {flush_valid11, flush_valid01, flush_valid10, flush_valid00};
+            {flush_valid_b[3:2], flush_valid_a[3:2]} :
+            {flush_valid_b[1:0], flush_valid_a[1:0]};
     end
 
     mygpu_tile_store_bram_bank #(
@@ -263,12 +253,12 @@ module mygpu_tile_store_bram #(
         .raster_write_addr(raster_write_addr0),
         .raster_write_depth(raster_write_depth0),
         .raster_write_color(raster_write_color0),
-        .flush_read_addr0(flush_bank_addr0),
-        .flush_read_addr1(flush_bank_addr1),
-        .flush_read_valid0(flush_valid00),
-        .flush_read_color0(flush_color00),
-        .flush_read_valid1(flush_valid01),
-        .flush_read_color1(flush_color01),
+        .flush_read_addr0(flush_addr_a),
+        .flush_read_addr1(flush_addr_b),
+        .flush_read_valid0(flush_valid_a[0]),
+        .flush_read_color0(flush_color_a[0]),
+        .flush_read_valid1(flush_valid_b[0]),
+        .flush_read_color1(flush_color_b[0]),
         .watch_enable(watch_enable && watch_bank == 2'd0),
         .watch_addr(watch_addr), .write_triangle(write_triangle),
         .watch_valid(bank_watch_valid[0]),
@@ -289,12 +279,12 @@ module mygpu_tile_store_bram #(
         .raster_write_addr(raster_write_addr1),
         .raster_write_depth(raster_write_depth1),
         .raster_write_color(raster_write_color1),
-        .flush_read_addr0(flush_bank_addr0),
-        .flush_read_addr1(flush_bank_addr1),
-        .flush_read_valid0(flush_valid10),
-        .flush_read_color0(flush_color10),
-        .flush_read_valid1(flush_valid11),
-        .flush_read_color1(flush_color11),
+        .flush_read_addr0(flush_addr_a),
+        .flush_read_addr1(flush_addr_b),
+        .flush_read_valid0(flush_valid_a[1]),
+        .flush_read_color0(flush_color_a[1]),
+        .flush_read_valid1(flush_valid_b[1]),
+        .flush_read_color1(flush_color_b[1]),
         .watch_enable(watch_enable && watch_bank == 2'd1),
         .watch_addr(watch_addr), .write_triangle(write_triangle),
         .watch_valid(bank_watch_valid[1]),
@@ -315,12 +305,12 @@ module mygpu_tile_store_bram #(
         .raster_write_addr(raster_write_addr2),
         .raster_write_depth(raster_write_depth2),
         .raster_write_color(raster_write_color2),
-        .flush_read_addr0(flush_bank_addr0),
-        .flush_read_addr1(flush_bank_addr1),
-        .flush_read_valid0(flush_valid20),
-        .flush_read_color0(flush_color20),
-        .flush_read_valid1(flush_valid21),
-        .flush_read_color1(flush_color21),
+        .flush_read_addr0(flush_addr_a),
+        .flush_read_addr1(flush_addr_b),
+        .flush_read_valid0(flush_valid_a[2]),
+        .flush_read_color0(flush_color_a[2]),
+        .flush_read_valid1(flush_valid_b[2]),
+        .flush_read_color1(flush_color_b[2]),
         .watch_enable(watch_enable && watch_bank == 2'd2),
         .watch_addr(watch_addr), .write_triangle(write_triangle),
         .watch_valid(bank_watch_valid[2]),
@@ -341,12 +331,12 @@ module mygpu_tile_store_bram #(
         .raster_write_addr(raster_write_addr3),
         .raster_write_depth(raster_write_depth3),
         .raster_write_color(raster_write_color3),
-        .flush_read_addr0(flush_bank_addr0),
-        .flush_read_addr1(flush_bank_addr1),
-        .flush_read_valid0(flush_valid30),
-        .flush_read_color0(flush_color30),
-        .flush_read_valid1(flush_valid31),
-        .flush_read_color1(flush_color31),
+        .flush_read_addr0(flush_addr_a),
+        .flush_read_addr1(flush_addr_b),
+        .flush_read_valid0(flush_valid_a[3]),
+        .flush_read_color0(flush_color_a[3]),
+        .flush_read_valid1(flush_valid_b[3]),
+        .flush_read_color1(flush_color_b[3]),
         .watch_enable(watch_enable && watch_bank == 2'd3),
         .watch_addr(watch_addr), .write_triangle(write_triangle),
         .watch_valid(bank_watch_valid[3]),
