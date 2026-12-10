@@ -151,79 +151,58 @@ module mygpu_tile_page_prefetch #(
         end
     end
 
+    // Both reset and a new tile invalidate the buffered pages. An enabled
+    // list with a first page will fetch it on demand.
+    task initialize_list;
+        input list_enabled;
+        input [31:0] first_page;
+        begin
+            enabled <= list_enabled;
+            demand_page_present <= list_enabled && first_page != PAGE_NULL;
+            current_valid <= 1'b0;
+            current_page_index <= list_enabled ? first_page : PAGE_NULL;
+            current_next_page <= PAGE_NULL;
+            current_entry_count <= 4'd0;
+
+            prefetch_valid <= 1'b0;
+            prefetch_page_index <= PAGE_NULL;
+            prefetch_next_page <= PAGE_NULL;
+            prefetch_entry_count <= 4'd0;
+            next_page_match_q <= 1'b0;
+            prefetch_valid_q <= 1'b0;
+            promote_active <= 1'b0;
+            promote_beat <= 2'd0;
+
+            fetch_active <= 1'b0;
+            fetch_into_prefetch <= 1'b0;
+            fetch_error_seen <= 1'b0;
+            fetch_beat <= 8'd0;
+            fetch_page_index <= PAGE_NULL;
+            response_valid_q <= 1'b0;
+            response_data_q <= {DATA_WIDTH{1'b0}};
+            response_resp_q <= AXI_RESP_OKAY;
+            fetch_addr_issue <= 1'b0;
+            fetch_addr_busy <= 1'b0;
+            fetch_addr_base <= {ADDR_WIDTH{1'b0}};
+            fetch_addr_offset <= {ADDR_WIDTH{1'b0}};
+            list_read_req <= 1'b0;
+            list_read_addr <= {ADDR_WIDTH{1'b0}};
+
+            current_hit_event <= 1'b0;
+            next_hit_event <= 1'b0;
+            request_event <= 1'b0;
+            completion_event <= 1'b0;
+            wait_event <= 1'b0;
+            error <= 1'b0;
+            error_resp <= AXI_RESP_OKAY;
+        end
+    endtask
+
     always @(posedge clk) begin
         if (!resetn) begin
-            enabled <= 1'b0;
-            demand_page_present <= 1'b0;
-            current_valid <= 1'b0;
-            current_page_index <= PAGE_NULL;
-            current_next_page <= PAGE_NULL;
-            current_entry_count <= 4'd0;
-            prefetch_valid <= 1'b0;
-            prefetch_page_index <= PAGE_NULL;
-            prefetch_next_page <= PAGE_NULL;
-            prefetch_entry_count <= 4'd0;
-            next_page_match_q <= 1'b0;
-            prefetch_valid_q <= 1'b0;
-            promote_active <= 1'b0;
-            promote_beat <= 2'd0;
-            fetch_active <= 1'b0;
-            fetch_into_prefetch <= 1'b0;
-            fetch_error_seen <= 1'b0;
-            fetch_beat <= 8'd0;
-            fetch_page_index <= PAGE_NULL;
-            response_valid_q <= 1'b0;
-            response_data_q <= {DATA_WIDTH{1'b0}};
-            response_resp_q <= AXI_RESP_OKAY;
-            fetch_addr_issue <= 1'b0;
-            fetch_addr_busy <= 1'b0;
-            fetch_addr_base <= {ADDR_WIDTH{1'b0}};
-            fetch_addr_offset <= {ADDR_WIDTH{1'b0}};
-            list_read_req <= 1'b0;
-            list_read_addr <= {ADDR_WIDTH{1'b0}};
-            current_hit_event <= 1'b0;
-            next_hit_event <= 1'b0;
-            request_event <= 1'b0;
-            completion_event <= 1'b0;
-            wait_event <= 1'b0;
-            error <= 1'b0;
-            error_resp <= AXI_RESP_OKAY;
+            initialize_list(1'b0, PAGE_NULL);
         end else if (start) begin
-            enabled <= enable;
-            demand_page_present <= enable && first_page_index != PAGE_NULL;
-            current_valid <= 1'b0;
-            current_page_index <= enable ? first_page_index : PAGE_NULL;
-            current_next_page <= PAGE_NULL;
-            current_entry_count <= 4'd0;
-            prefetch_valid <= 1'b0;
-            prefetch_page_index <= PAGE_NULL;
-            prefetch_next_page <= PAGE_NULL;
-            prefetch_entry_count <= 4'd0;
-            next_page_match_q <= 1'b0;
-            prefetch_valid_q <= 1'b0;
-            promote_active <= 1'b0;
-            promote_beat <= 2'd0;
-            fetch_active <= 1'b0;
-            fetch_into_prefetch <= 1'b0;
-            fetch_error_seen <= 1'b0;
-            fetch_beat <= 8'd0;
-            fetch_page_index <= PAGE_NULL;
-            response_valid_q <= 1'b0;
-            response_data_q <= {DATA_WIDTH{1'b0}};
-            response_resp_q <= AXI_RESP_OKAY;
-            fetch_addr_issue <= 1'b0;
-            fetch_addr_busy <= 1'b0;
-            fetch_addr_base <= {ADDR_WIDTH{1'b0}};
-            fetch_addr_offset <= {ADDR_WIDTH{1'b0}};
-            list_read_req <= 1'b0;
-            list_read_addr <= {ADDR_WIDTH{1'b0}};
-            current_hit_event <= 1'b0;
-            next_hit_event <= 1'b0;
-            request_event <= 1'b0;
-            completion_event <= 1'b0;
-            wait_event <= 1'b0;
-            error <= 1'b0;
-            error_resp <= AXI_RESP_OKAY;
+            initialize_list(enable, first_page_index);
         end else begin
             fetch_addr_issue <= 1'b0;
             // Before advance, compare with the successor; after advance,

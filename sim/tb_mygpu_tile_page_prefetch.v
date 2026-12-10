@@ -103,6 +103,17 @@ module tb_mygpu_tile_page_prefetch;
         end
     endfunction
 
+    task start_list;
+        input [31:0] first_page;
+        begin
+            @(negedge clk);
+            first_page_index = first_page;
+            start = 1'b1;
+            @(negedge clk);
+            start = 1'b0;
+        end
+    endtask
+
     task grant_request;
         input [31:0] expected_page;
         reg [63:0] expected_addr;
@@ -189,12 +200,7 @@ module tb_mygpu_tile_page_prefetch;
         repeat (4) @(posedge clk);
         resetn = 1'b1;
 
-        @(negedge clk);
-        start = 1'b1;
-        @(posedge clk);
-        @(negedge clk);
-        start = 1'b0;
-
+        start_list(32'd5);
         grant_request(32'd5);
         send_page(32'd100, 4'd14, 32'd9);
 
@@ -333,6 +339,38 @@ module tb_mygpu_tile_page_prefetch;
             end
             $display("PASS successor publication advance offset=%0d, two page reads and NULL termination",offset);
         end
+
+        // A page reporting zero entries latches an error until reset or start.
+        start_list(32'd17);
+        grant_request(32'd17);
+        send_page(32'd300, 4'd0, 32'hffff_ffff);
+        wait (error);
+        start_list(32'd23);
+        if (error !== 1'b0 || current_valid !== 1'b0 || current_page_index !== 32'd23)
+            $fatal(1, "new list did not clear the fault and select page 23");
+        grant_request(32'd23);
+        send_page(32'd400, 4'd2, 32'hffff_ffff);
+        wait (current_valid);
+        @(negedge clk);
+        if (current_entry_count !== 4'd2 || page_entry(current_data, 0) !== 32'd400 ||
+            page_entry(current_data, 1) !== 32'd401)
+            $fatal(1, "wrong page contents after restarting a faulted list");
+        $display("PASS new list reads its own page after a fault without reset");
+
+        // Present another valid first-page index while resetting an active list.
+        first_page_index = 32'd31;
+        start = 1'b1;
+        resetn = 1'b0;
+        @(negedge clk);
+        start = 1'b0;
+        resetn = 1'b1;
+        repeat (12) begin
+            if (current_valid !== 1'b0 || current_page_index !== 32'hffff_ffff ||
+                current_entry_count !== 4'd0 || list_read_req !== 1'b0 || wait_event !== 1'b0)
+                $fatal(1, "reset with start asserted left a page or read pending");
+            @(negedge clk);
+        end
+        $display("PASS reset takes priority over a simultaneous list start");
         $display("PASS tile-list prefetch staged promotion");
         $finish;
     end
