@@ -203,6 +203,8 @@ add_files -norecurse [list \
     [file join $repo_dir rtl mygpu_plane_start_evaluator.v] \
     [file join $repo_dir rtl mygpu_perspective_pipeline.v] \
     [file join $repo_dir rtl mygpu_signed_divider.v] \
+    [file join $repo_dir rtl mygpu_vertex_quotient_fraction.v] \
+    [file join $repo_dir rtl mygpu_vertex_quotient_lane.v] \
     [file join $repo_dir rtl mygpu_vertex_transform_stream.v] \
     [file join $repo_dir rtl mygpu_vertex_transform_compact_stream.v] \
     [file join $repo_dir rtl mygpu_vertex_transform.v] \

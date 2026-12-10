@@ -22,6 +22,8 @@ cd "${work_dir}"
     "${repo_dir}/rtl/mygpu_perspective_math_pipeline.v" \
     "${repo_dir}/rtl/mygpu_perspective_pipeline.v" \
     "${repo_dir}/rtl/mygpu_signed_divider.v" \
+    "${repo_dir}/rtl/mygpu_vertex_quotient_fraction.v" \
+    "${repo_dir}/rtl/mygpu_vertex_quotient_lane.v" \
     "${repo_dir}/rtl/mygpu_vertex_transform_stream.v" \
     "${repo_dir}/rtl/mygpu_vertex_transform_compact_stream.v" \
     "${repo_dir}/sim/tb_mygpu_matrix_accumulation.v" \

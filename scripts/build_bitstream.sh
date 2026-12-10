@@ -161,6 +161,8 @@ raster_rtl_dependencies=(
     "${repo_dir}/rtl/mygpu_plane_start_evaluator.v"
     "${repo_dir}/rtl/mygpu_perspective_pipeline.v"
     "${repo_dir}/rtl/mygpu_signed_divider.v"
+    "${repo_dir}/rtl/mygpu_vertex_quotient_fraction.v"
+    "${repo_dir}/rtl/mygpu_vertex_quotient_lane.v"
     "${repo_dir}/rtl/mygpu_vertex_transform_stream.v"
     "${repo_dir}/rtl/mygpu_vertex_transform_compact_stream.v"
     "${repo_dir}/rtl/mygpu_vertex_transform.v"
@@ -630,6 +632,8 @@ set perspective_math_pipeline_rtl_file [file normalize [file join \$repo_dir rtl
 set plane_start_evaluator_rtl_file [file normalize [file join \$repo_dir rtl mygpu_plane_start_evaluator.v]]
 set perspective_pipeline_rtl_file [file normalize [file join \$repo_dir rtl mygpu_perspective_pipeline.v]]
 set signed_divider_rtl_file [file normalize [file join \$repo_dir rtl mygpu_signed_divider.v]]
+set vertex_quotient_fraction_rtl_file [file normalize [file join \$repo_dir rtl mygpu_vertex_quotient_fraction.v]]
+set vertex_quotient_lane_rtl_file [file normalize [file join \$repo_dir rtl mygpu_vertex_quotient_lane.v]]
 set vertex_transform_stream_rtl_file [file normalize [file join \$repo_dir rtl mygpu_vertex_transform_stream.v]]
 set vertex_transform_compact_stream_rtl_file [file normalize [file join \$repo_dir rtl mygpu_vertex_transform_compact_stream.v]]
 set vertex_transform_rtl_file [file normalize [file join \$repo_dir rtl mygpu_vertex_transform.v]]
@@ -703,6 +707,8 @@ set raster_core_rtl_files [list \
     \$plane_start_evaluator_rtl_file \
     \$perspective_pipeline_rtl_file \
     \$signed_divider_rtl_file \
+    \$vertex_quotient_fraction_rtl_file \
+    \$vertex_quotient_lane_rtl_file \
     \$vertex_transform_stream_rtl_file \
     \$vertex_transform_compact_stream_rtl_file \
     \$vertex_transform_rtl_file \

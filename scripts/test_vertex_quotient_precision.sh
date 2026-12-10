@@ -20,7 +20,8 @@ python3 -B "${repo_dir}/sim/gen_vertex_quotient_precision.py"
     "${repo_dir}/rtl/mygpu_fixed_round_pipeline.v" \
     "${repo_dir}/rtl/mygpu_perspective_math_pipeline.v" \
     "${repo_dir}/rtl/mygpu_perspective_pipeline.v" \
-    "${repo_dir}/rtl/mygpu_vertex_transform_stream.v" \
+    "${repo_dir}/rtl/mygpu_vertex_quotient_fraction.v" \
+    "${repo_dir}/rtl/mygpu_vertex_quotient_lane.v" \
     "${repo_dir}/sim/tb_mygpu_vertex_quotient_precision.v"
 "${tool_dir}/xelab" tb_mygpu_vertex_quotient_precision -mt 2 -L unisims_ver \
     -s quotient_precision_sim -a -R 2>&1 | tee simulation.log
