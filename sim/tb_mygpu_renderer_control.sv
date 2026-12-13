@@ -28,6 +28,7 @@ module tb_mygpu_renderer_control;
     reg [1:0] saved_owner;
     reg [3:0] list_requests = 0;
     reg [1:0] list_start_lane = 0;
+    reg [3:0] dispatch_busy = 0;
     localparam [63:0] LIST_BASE = 64'h0000_0002_8000_0000;
 
     mygpu_streaming_tile_renderer #(
@@ -140,6 +141,65 @@ module tb_mygpu_renderer_control;
             release dut.lane2_list_read_len;
             release dut.lane3_list_read_len;
             $display("PASS tile-list admission: 4 starting lanes x 16 request masks, address and length");
+        end
+    endtask
+
+    task automatic check_tile_dispatch;
+        reg [3:0] available, expected_reserved;
+        reg [1:0] expected_lane;
+        begin
+            release dut.state;
+            resetn = 0;
+            repeat (3) @(negedge clk);
+            resetn = 1;
+            force dut.lane0_busy = dispatch_busy[0];
+            force dut.lane1_busy = dispatch_busy[1];
+            force dut.lane2_busy = dispatch_busy[2];
+            force dut.lane3_busy = dispatch_busy[3];
+
+            for (int first = 0; first < 4; first++) begin
+                for (int busy_mask = 0; busy_mask < 16; busy_mask++) begin
+                    for (int reserved_mask = 0; reserved_mask < 16; reserved_mask++) begin
+                        // Present the last queued tile for one scheduler clock.
+                        dispatch_busy = busy_mask[3:0];
+                        {dut.backend_lane3_reserved, dut.backend_lane2_reserved,
+                         dut.backend_lane1_reserved, dut.backend_lane0_reserved} = reserved_mask[3:0];
+                        dut.backend_sched_lane = first[1:0];
+                        dut.backend_dispatch_remaining = 1;
+                        dut.backend_dispatch_done_q = 0;
+                        dut.state = dut.ST_TILE_CLEAR;
+
+                        available = ~(busy_mask[3:0] | reserved_mask[3:0]);
+                        // A lane reporting busy releases its earlier reservation.
+                        expected_reserved = reserved_mask[3:0] & ~busy_mask[3:0];
+                        expected_lane = first[1:0];
+                        if (available != 0) begin
+                            while (!available[expected_lane])
+                                expected_lane = expected_lane + 2'd1;
+                            expected_reserved[expected_lane] = 1'b1;
+                        end
+
+                        @(posedge clk);
+                        if (dut.backend_active_lane_count !== $countones(~available))
+                            $fatal(1, "active lane count mismatch: busy=%h reserved=%h",
+                                   busy_mask[3:0], reserved_mask[3:0]);
+                        @(negedge clk);
+                        if (dut.backend_sched_lane !== expected_lane ||
+                            {dut.backend_lane3_reserved, dut.backend_lane2_reserved,
+                             dut.backend_lane1_reserved, dut.backend_lane0_reserved} !== expected_reserved ||
+                            dut.backend_dispatch_remaining !== (available == 0 ? 1 : 0) ||
+                            dut.backend_dispatch_done_q !== (available != 0) ||
+                            dut.state !== (available == 0 ? dut.ST_TILE_CLEAR : dut.ST_TILE_QUEUE_READ))
+                            $fatal(1, "tile dispatch mismatch: first=%0d busy=%h reserved=%h expected lane=%0d",
+                                   first, busy_mask[3:0], reserved_mask[3:0], expected_lane);
+                    end
+                end
+            end
+            release dut.lane0_busy;
+            release dut.lane1_busy;
+            release dut.lane2_busy;
+            release dut.lane3_busy;
+            $display("PASS tile dispatch: 4 starting lanes x 16 busy masks x 16 reservation masks");
         end
     endtask
 
@@ -265,6 +325,7 @@ module tb_mygpu_renderer_control;
         if ({dut.m_axi_arvalid,dut.m_axi_arid,dut.m_axi_araddr} !== {1'b1,4'hb,64'h3000})
             $fatal(1,"wrong second texture AR");
         $display("PASS texture admission across setup and texture AR handshakes");
+        check_tile_dispatch;
         $display("PASS renderer registered control boundaries");
         $finish;
     end

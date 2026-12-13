@@ -2526,11 +2526,6 @@ module mygpu_streaming_tile_renderer #(
     wire geometry_trace_m_axi_bvalid;
     wire geometry_trace_m_axi_bready;
 
-    wire backend_lane0_available = !lane0_busy && !backend_lane0_reserved;
-    wire backend_lane1_available = !lane1_busy && !backend_lane1_reserved;
-    wire backend_lane2_available = !lane2_busy && !backend_lane2_reserved;
-    wire backend_lane3_available = !lane3_busy && !backend_lane3_reserved;
-
     // A registered grant exists only while a backend writer owns AXI.  The
     // renderer does not leave the backend phase until every grant is retired,
     // so qualifying lane handshakes with the broad FSM decode is redundant
@@ -2548,15 +2543,17 @@ module mygpu_streaming_tile_renderer #(
     wire lane1_wait_writeback = lane1_write_active && !lane1_write_granted;
     wire lane2_wait_writeback = lane2_write_active && !lane2_write_granted;
     wire lane3_wait_writeback = lane3_write_active && !lane3_write_granted;
-    wire lane0_active_for_scheduler = lane0_busy || backend_lane0_reserved;
-    wire lane1_active_for_scheduler = lane1_busy || backend_lane1_reserved;
-    wire lane2_active_for_scheduler = lane2_busy || backend_lane2_reserved;
-    wire lane3_active_for_scheduler = lane3_busy || backend_lane3_reserved;
+    // A reservation covers the interval between selecting a tile and the lane reporting busy.
+    wire [3:0] backend_active_lanes = {
+        lane3_busy || backend_lane3_reserved,
+        lane2_busy || backend_lane2_reserved,
+        lane1_busy || backend_lane1_reserved,
+        lane0_busy || backend_lane0_reserved
+    };
+    wire [3:0] backend_available_lanes = ~backend_active_lanes;
     wire [2:0] backend_active_lane_count =
-        {2'b00, lane0_active_for_scheduler} +
-        {2'b00, lane1_active_for_scheduler} +
-        {2'b00, lane2_active_for_scheduler} +
-        {2'b00, lane3_active_for_scheduler};
+        {2'b00, backend_active_lanes[0]} + {2'b00, backend_active_lanes[1]} +
+        {2'b00, backend_active_lanes[2]} + {2'b00, backend_active_lanes[3]};
     wire backend_selected_awvalid =
         backend_write_grant_lane == 2'd0 ? lane0_m_axi_awvalid :
         backend_write_grant_lane == 2'd1 ? lane1_m_axi_awvalid :
@@ -4368,35 +4365,35 @@ module mygpu_streaming_tile_renderer #(
         end
     endtask
 
-    // Both arbiters start at their own round-robin pointer. Call only when
-    // at least one lane is requesting, so the final lane is the fallback.
+    // Scan from first_lane with wraparound. Callers supply a nonempty mask
+    // so the last lane in each branch can be the fallback.
     function [1:0] pick_backend_lane;
-        input [3:0] requests;
+        input [3:0] eligible;
         input [1:0] first_lane;
         begin
             case (first_lane)
                 2'd0: begin
-                    if      (requests[0]) pick_backend_lane = 2'd0;
-                    else if (requests[1]) pick_backend_lane = 2'd1;
-                    else if (requests[2]) pick_backend_lane = 2'd2;
+                    if      (eligible[0]) pick_backend_lane = 2'd0;
+                    else if (eligible[1]) pick_backend_lane = 2'd1;
+                    else if (eligible[2]) pick_backend_lane = 2'd2;
                     else                  pick_backend_lane = 2'd3;
                 end
                 2'd1: begin
-                    if      (requests[1]) pick_backend_lane = 2'd1;
-                    else if (requests[2]) pick_backend_lane = 2'd2;
-                    else if (requests[3]) pick_backend_lane = 2'd3;
+                    if      (eligible[1]) pick_backend_lane = 2'd1;
+                    else if (eligible[2]) pick_backend_lane = 2'd2;
+                    else if (eligible[3]) pick_backend_lane = 2'd3;
                     else                  pick_backend_lane = 2'd0;
                 end
                 2'd2: begin
-                    if      (requests[2]) pick_backend_lane = 2'd2;
-                    else if (requests[3]) pick_backend_lane = 2'd3;
-                    else if (requests[0]) pick_backend_lane = 2'd0;
+                    if      (eligible[2]) pick_backend_lane = 2'd2;
+                    else if (eligible[3]) pick_backend_lane = 2'd3;
+                    else if (eligible[0]) pick_backend_lane = 2'd0;
                     else                  pick_backend_lane = 2'd1;
                 end
                 default: begin
-                    if      (requests[3]) pick_backend_lane = 2'd3;
-                    else if (requests[0]) pick_backend_lane = 2'd0;
-                    else if (requests[1]) pick_backend_lane = 2'd1;
+                    if      (eligible[3]) pick_backend_lane = 2'd3;
+                    else if (eligible[0]) pick_backend_lane = 2'd0;
+                    else if (eligible[1]) pick_backend_lane = 2'd1;
                     else                  pick_backend_lane = 2'd2;
                 end
             endcase
@@ -4527,57 +4524,6 @@ module mygpu_streaming_tile_renderer #(
                     {{TILE_INDEX_WIDTH{1'b0}}, 1'b1})
                 backend_dispatch_done_q <= 1'b1;
             state <= ST_TILE_QUEUE_READ;
-        end
-    endtask
-
-    task select_backend_lane_for_tile;
-        begin
-            case (backend_sched_lane)
-                2'd0: begin
-                    if (backend_lane0_available) begin
-                        reserve_backend_lane(2'd0);
-                    end else if (backend_lane1_available) begin
-                        reserve_backend_lane(2'd1);
-                    end else if (backend_lane2_available) begin
-                        reserve_backend_lane(2'd2);
-                    end else if (backend_lane3_available) begin
-                        reserve_backend_lane(2'd3);
-                    end
-                end
-                2'd1: begin
-                    if (backend_lane1_available) begin
-                        reserve_backend_lane(2'd1);
-                    end else if (backend_lane2_available) begin
-                        reserve_backend_lane(2'd2);
-                    end else if (backend_lane3_available) begin
-                        reserve_backend_lane(2'd3);
-                    end else if (backend_lane0_available) begin
-                        reserve_backend_lane(2'd0);
-                    end
-                end
-                2'd2: begin
-                    if (backend_lane2_available) begin
-                        reserve_backend_lane(2'd2);
-                    end else if (backend_lane3_available) begin
-                        reserve_backend_lane(2'd3);
-                    end else if (backend_lane0_available) begin
-                        reserve_backend_lane(2'd0);
-                    end else if (backend_lane1_available) begin
-                        reserve_backend_lane(2'd1);
-                    end
-                end
-                default: begin
-                    if (backend_lane3_available) begin
-                        reserve_backend_lane(2'd3);
-                    end else if (backend_lane0_available) begin
-                        reserve_backend_lane(2'd0);
-                    end else if (backend_lane1_available) begin
-                        reserve_backend_lane(2'd1);
-                    end else if (backend_lane2_available) begin
-                        reserve_backend_lane(2'd2);
-                    end
-                end
-            endcase
         end
     endtask
 
@@ -6863,8 +6809,9 @@ module mygpu_streaming_tile_renderer #(
                     end else if (backend_dispatch_done &&
                                  backend_quiescent) begin
                         state <= ST_DONE;
-                    end else if (!backend_dispatch_done) begin
-                        select_backend_lane_for_tile();
+                    end else if (!backend_dispatch_done && (|backend_available_lanes)) begin
+                        reserve_backend_lane(pick_backend_lane(
+                            backend_available_lanes, backend_sched_lane));
                     end
                 end
 
