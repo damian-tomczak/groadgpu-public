@@ -77,15 +77,15 @@ module tb_mygpu_native_resolution #(
         force dut.cmd_present_width = active_width;
         force dut.cmd_present_height = active_height;
         force dut.streaming_renderer.tile_metadata_read_addr = metadata_addr;
-        force dut.streaming_renderer.tile_metadata_write_addr = metadata_addr;
-        force dut.streaming_renderer.tile_metadata_count_we = metadata_we;
-        force dut.streaming_renderer.tile_metadata_offset_we = metadata_we;
-        force dut.streaming_renderer.tile_metadata_tail_we = metadata_we;
-        force dut.streaming_renderer.tile_metadata_cursor_we = metadata_we;
-        force dut.streaming_renderer.tile_metadata_count_wdata = metadata_value;
-        force dut.streaming_renderer.tile_metadata_offset_wdata = metadata_value ^ 32'h12340000;
-        force dut.streaming_renderer.tile_metadata_tail_wdata = metadata_value ^ 32'h56780000;
-        force dut.streaming_renderer.tile_metadata_cursor_wdata = metadata_value ^ 32'h9abc0000;
+        force dut.streaming_renderer.tile_bins.tile_metadata_write_addr = metadata_addr;
+        force dut.streaming_renderer.tile_bins.tile_metadata_count_we = metadata_we;
+        force dut.streaming_renderer.tile_bins.tile_metadata_offset_we = metadata_we;
+        force dut.streaming_renderer.tile_bins.tile_metadata_tail_we = metadata_we;
+        force dut.streaming_renderer.tile_bins.tile_metadata_cursor_we = metadata_we;
+        force dut.streaming_renderer.tile_bins.tile_metadata_count_wdata = metadata_value;
+        force dut.streaming_renderer.tile_bins.tile_metadata_offset_wdata = metadata_value ^ 32'h12340000;
+        force dut.streaming_renderer.tile_bins.tile_metadata_tail_wdata = metadata_value ^ 32'h56780000;
+        force dut.streaming_renderer.tile_bins.tile_metadata_cursor_wdata = metadata_value ^ 32'h9abc0000;
         repeat (5) @(negedge clk);
         gpu_resetn = 1;
         repeat (5) @(negedge clk);
@@ -134,7 +134,7 @@ module tb_mygpu_native_resolution #(
         $display("PASS native core command limits, active/padded heights and tile indices for five modes");
 
         if (dut.streaming_renderer.TILE_COUNT != 5700 ||
-            dut.streaming_renderer.tile_metadata_store.STORAGE_DEPTH < 5700)
+            dut.streaming_renderer.tile_bins.tile_metadata_store.STORAGE_DEPTH < 5700)
             $fatal(1, "metadata capacity too small for 100x57 tiles");
         // Write the complete physical range before reading it. Address 4096
         // must not alias 0, nor 5699 alias 1603, in any of the four fields.

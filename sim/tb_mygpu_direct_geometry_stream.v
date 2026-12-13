@@ -118,34 +118,34 @@ module tb_mygpu_direct_geometry_stream #(parameter integer TEST_FRACTIONS = 0);
             expected_read_valid = 1'b0;
             pending_shadow_valid = 8'd0;
         end else begin
-            if (dut.pending_ram_we_q !== expected_pending_we)
+            if (dut.tile_bins.pending_ram_we_q !== expected_pending_we)
                 $fatal(1, "FAIL pending RAM write-enable latency");
             if (expected_pending_we &&
-                (dut.pending_ram_waddr_q !== expected_pending_addr ||
-                 dut.pending_ram_wdata_q !== expected_pending_data))
+                (dut.tile_bins.pending_ram_waddr_q !== expected_pending_addr ||
+                 dut.tile_bins.pending_ram_wdata_q !== expected_pending_data))
                 $fatal(1, "FAIL pending RAM write tuple changed after capture");
             if (expected_read_valid && dut.pending_ram_rdata !== expected_read_data)
                 $fatal(1, "FAIL pending RAM read data/order mismatch");
             expected_read_valid = pending_shadow_valid[dut.pending_ram_raddr_q];
             expected_read_data = pending_shadow[dut.pending_ram_raddr_q];
-            if (dut.pending_ram_we_q) begin
-                tile = dut.pending_ram_waddr_q;
-                pending_shadow[tile] = dut.pending_ram_wdata_q;
+            if (dut.tile_bins.pending_ram_we_q) begin
+                tile = dut.tile_bins.pending_ram_waddr_q;
+                pending_shadow[tile] = dut.tile_bins.pending_ram_wdata_q;
                 pending_shadow_valid[tile] = 1'b1;
                 pending_write_count = pending_write_count + 1;
                 // Only the cursor-delimited prefix is defined; unused RAM
                 // words may still contain the previous frame or power-up Xs.
                 for (entry_index = 0; entry_index <= expected_list_count[tile] % 14;
                      entry_index = entry_index + 1)
-                    if (dut.pending_ram_wdata_q[32*entry_index +: 32] !==
+                    if (dut.tile_bins.pending_ram_wdata_q[32*entry_index +: 32] !==
                         (expected_list_count[tile] / 14) * 14 + entry_index)
                         $fatal(1, "FAIL tile %0d append %0d has wrong triangle IDs/page offset",
                                tile, expected_list_count[tile]);
                 expected_list_count[tile] = expected_list_count[tile] + 1;
             end
-            expected_pending_we = dut.pending_ram_append;
+            expected_pending_we = dut.state == dut.ST_BIN_DEFERRED_COMMIT;
             expected_pending_addr = dut.iter_tile_index;
-            expected_pending_data = dut.pending_ram_wdata;
+            expected_pending_data = dut.tile_bins.pending_ram_wdata;
             if (dut.stream_event_valid_q && stream_ready)
                 $fatal(1, "FAIL geometry ready while an event is pending");
             if (dut.state == dut.ST_STREAM_COMMIT) begin
@@ -156,7 +156,7 @@ module tb_mygpu_direct_geometry_stream #(parameter integer TEST_FRACTIONS = 0);
             end
             if (stream_valid && stream_ready)
                 stream_accept_count = stream_accept_count + 1;
-            if (done && dut.pending_ram_we_q)
+            if (done && dut.tile_bins.pending_ram_we_q)
                 $fatal(1, "FAIL DONE before pending RAM writes drained");
         end
         if (!resetn || start) begin
@@ -861,7 +861,7 @@ module tb_mygpu_direct_geometry_stream #(parameter integer TEST_FRACTIONS = 0);
         send_token(1, expected_trace_vertex0);
         send_token(2, expected_trace_vertex1);
         send_token(3, expected_trace_vertex2);
-        while (!dut.pending_ram_we_q) @(negedge clk);
+        while (!dut.tile_bins.pending_ram_we_q) @(negedge clk);
         resetn = 1'b0;
         repeat (4) @(negedge clk);
         resetn = 1'b1;

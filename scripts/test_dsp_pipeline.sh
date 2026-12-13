@@ -55,6 +55,7 @@ cd "${work_dir}"
     "${repo_dir}/rtl/mygpu_descriptor_observer.v" \
     "${repo_dir}/rtl/mygpu_framebuffer_clear.v" \
     "${repo_dir}/rtl/mygpu_streaming_tile_backend_lane.v" \
+    "${repo_dir}/rtl/mygpu_tile_bin_storage.v" \
     "${repo_dir}/rtl/mygpu_sync_ram.v" \
     "${repo_dir}/rtl/mygpu_sync_uram.v" \
     "${repo_dir}/rtl/mygpu_streaming_tile_renderer.v" \

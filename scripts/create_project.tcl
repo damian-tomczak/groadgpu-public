@@ -179,6 +179,7 @@ add_files -norecurse [list \
     [file join $repo_dir rtl mygpu_axi_r_skid_buffer.v] \
     [file join $repo_dir rtl mygpu_elastic_fifo2.v] \
     [file join $repo_dir rtl mygpu_tile_metadata_store.v] \
+    [file join $repo_dir rtl mygpu_tile_bin_storage.v] \
     [file join $repo_dir rtl mygpu_tile_page_prefetch.v] \
     [file join $repo_dir rtl mygpu_texture_descriptor_cache.v] \
     [file join $repo_dir rtl mygpu_descriptor_observer.v] \

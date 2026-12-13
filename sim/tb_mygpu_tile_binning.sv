@@ -212,14 +212,14 @@ module tb_mygpu_tile_binning;
                 $fatal(1,"misaligned registered decision at reset delay=%0d",reset_delay);
             resetn=0;
             repeat(4) @(negedge clk);
-            if(dut.bin_tile_coverage_valid || dut.pending_ram_we_q ||
-               dut.tile_metadata_count_we_q || dut.tile_metadata_cursor_we_q)
+            if(dut.bin_tile_coverage_valid || dut.tile_bins.pending_ram_we_q ||
+               dut.tile_bins.tile_metadata_count_we_q || dut.tile_bins.tile_metadata_cursor_we_q)
                 $fatal(1,"reset retained pending coverage or append");
             resetn=1;
             repeat(12) begin
                 @(negedge clk);
-                if(dut.bin_tile_coverage_valid || dut.pending_ram_we_q ||
-                   dut.tile_metadata_count_we_q || dut.tile_metadata_cursor_we_q)
+                if(dut.bin_tile_coverage_valid || dut.tile_bins.pending_ram_we_q ||
+                   dut.tile_bins.tile_metadata_count_we_q || dut.tile_bins.tile_metadata_cursor_we_q)
                     $fatal(1,"stale post-reset coverage or append delay=%0d",reset_delay);
             end
             clear_metadata();

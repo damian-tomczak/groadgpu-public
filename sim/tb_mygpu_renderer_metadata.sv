@@ -55,20 +55,20 @@ module tb_mygpu_renderer_metadata;
     always @(posedge clk) begin
         cycles = cycles + 1;
         if (cycles > 80000) $fatal(1, "FAIL renderer metadata watchdog");
-        observed_mask = {dut.tile_metadata_store.count_we,
-                         dut.tile_metadata_store.offset_we,
-                         dut.tile_metadata_store.tail_we,
-                         dut.tile_metadata_store.cursor_we};
+        observed_mask = {dut.tile_bins.tile_metadata_store.count_we,
+                         dut.tile_bins.tile_metadata_store.offset_we,
+                         dut.tile_bins.tile_metadata_store.tail_we,
+                         dut.tile_bins.tile_metadata_store.cursor_we};
         if (cycles > 2) begin
             if (observed_mask !== pending_mask)
                 $fatal(1, "FAIL metadata write admission cycle=%0d got=%h expected=%h", cycles, observed_mask, pending_mask);
             if (pending_mask != 0) begin
-                if (dut.tile_metadata_store.write_addr !== pending_addr)
+                if (dut.tile_bins.tile_metadata_store.write_addr !== pending_addr)
                     $fatal(1, "FAIL metadata write address did not follow queued command");
-                if ((pending_mask[3] && dut.tile_metadata_store.count_wdata !== pending_data[127:96]) ||
-                    (pending_mask[2] && dut.tile_metadata_store.offset_wdata !== pending_data[95:64]) ||
-                    (pending_mask[1] && dut.tile_metadata_store.tail_wdata !== pending_data[63:32]) ||
-                    (pending_mask[0] && dut.tile_metadata_store.cursor_wdata !== pending_data[31:0]))
+                if ((pending_mask[3] && dut.tile_bins.tile_metadata_store.count_wdata !== pending_data[127:96]) ||
+                    (pending_mask[2] && dut.tile_bins.tile_metadata_store.offset_wdata !== pending_data[95:64]) ||
+                    (pending_mask[1] && dut.tile_bins.tile_metadata_store.tail_wdata !== pending_data[63:32]) ||
+                    (pending_mask[0] && dut.tile_bins.tile_metadata_store.cursor_wdata !== pending_data[31:0]))
                     $fatal(1, "FAIL metadata masked write data mixed between commands");
                 tuple_checks = tuple_checks + 1;
             end
@@ -82,7 +82,7 @@ module tb_mygpu_renderer_metadata;
                 expected_read_addr = dut.tile_index;
             default: expected_read_addr = dut.meta_index;
         endcase
-        if (cycles > 2 && dut.tile_metadata_store.read_addr !== pending_read_addr)
+        if (cycles > 2 && dut.tile_bins.tile_metadata_store.read_addr !== pending_read_addr)
             $fatal(1, "FAIL metadata read address did not follow queued selector");
         for (p=2; p>0; p=p-1) begin
             expected_read[p] = expected_read[p-1];
@@ -370,8 +370,8 @@ module tb_mygpu_renderer_metadata;
         // The already registered write may retire on this first reset edge.
         // No command decoded while reset is asserted may enter the queue.
         repeat(8) @(negedge clk);
-        if (pending_mask != 0 || {dut.tile_metadata_count_we_q,dut.tile_metadata_offset_we_q,
-             dut.tile_metadata_tail_we_q,dut.tile_metadata_cursor_we_q} !== 4'd0)
+        if (pending_mask != 0 || {dut.tile_bins.tile_metadata_count_we_q,dut.tile_bins.tile_metadata_offset_we_q,
+             dut.tile_bins.tile_metadata_tail_we_q,dut.tile_bins.tile_metadata_cursor_we_q} !== 4'd0)
             $fatal(1, "FAIL reset retained queued metadata write");
         if ({dut.flush_partial_nonempty_q, dut.flush_partial_write_page_q} !== 2'b00)
             $fatal(1, "FAIL reset retained the preceding tile flush decision");

@@ -476,7 +476,7 @@ module mygpu_streaming_tile_renderer #(
     reg setup_start;
     reg bin_commit_new_beat;
     reg [3:0] setup_write_beat;
-    reg [TILE_PAGE_WORD_WIDTH-1:0] pending_word_read;
+    wire [TILE_PAGE_WORD_WIDTH-1:0] pending_word_read;
     reg [1:0] page_write_beat;
     reg wc_valid;
     reg [2:0] wc_count;
@@ -647,31 +647,6 @@ module mygpu_streaming_tile_renderer #(
     reg setup_geom_done_seen;
     reg setup_varying_done_seen;
     reg setup_record_valid;
-
-    function [TILE_PAGE_WORD_WIDTH-1:0] insert_list_entry;
-        input [TILE_PAGE_WORD_WIDTH-1:0] word;
-        input [3:0] slot;
-        input [31:0] entry;
-        begin
-            insert_list_entry = word;
-            case (slot)
-                4'd0: insert_list_entry[31:0] = entry;
-                4'd1: insert_list_entry[63:32] = entry;
-                4'd2: insert_list_entry[95:64] = entry;
-                4'd3: insert_list_entry[127:96] = entry;
-                4'd4: insert_list_entry[159:128] = entry;
-                4'd5: insert_list_entry[191:160] = entry;
-                4'd6: insert_list_entry[223:192] = entry;
-                4'd7: insert_list_entry[255:224] = entry;
-                4'd8: insert_list_entry[287:256] = entry;
-                4'd9: insert_list_entry[319:288] = entry;
-                4'd10: insert_list_entry[351:320] = entry;
-                4'd11: insert_list_entry[383:352] = entry;
-                4'd12: insert_list_entry[415:384] = entry;
-                default: insert_list_entry[447:416] = entry;
-            endcase
-        end
-    endfunction
 
     function [DATA_WIDTH-1:0] select_page_beat;
         input [TILE_PAGE_WORD_WIDTH-1:0] word;
@@ -932,30 +907,6 @@ module mygpu_streaming_tile_renderer #(
     wire bin_start_new_list_beat =
         state == ST_BIN_APPEND &&
         tile_metadata_cursor_rdata[3:0] == TILE_PAGE_MAX_ENTRIES;
-    wire pending_ram_append =
-        state == ST_BIN_DEFERRED_COMMIT;
-    wire [TILE_PAGE_WORD_WIDTH-1:0] pending_ram_wdata =
-        bin_commit_new_beat ?
-            insert_list_entry({TILE_PAGE_WORD_WIDTH{1'b0}}, 4'd0,
-                              tri_index) :
-            insert_list_entry(pending_word_read, tile_cursor_read[3:0],
-                              tri_index);
-    reg pending_ram_we_q;
-    reg [TILE_INDEX_WIDTH-1:0] pending_ram_waddr_q;
-    reg [TILE_PAGE_WORD_WIDTH-1:0] pending_ram_wdata_q;
-
-    // Commit the whole write tuple one cycle later, during NEXT_TILE. The
-    // subsequent CURSOR_READ/WAIT sequence still precedes any read consumer.
-    always @(posedge clk) begin
-        if (!resetn)
-            pending_ram_we_q <= 1'b0;
-        else
-            pending_ram_we_q <= pending_ram_append;
-        if (pending_ram_append) begin
-            pending_ram_waddr_q <= iter_tile_index;
-            pending_ram_wdata_q <= pending_ram_wdata;
-        end
-    end
 
     wire tile_metadata_iter_read =
         state == ST_BIN_CURSOR_READ ||
@@ -969,93 +920,37 @@ module mygpu_streaming_tile_renderer #(
     wire [TILE_INDEX_WIDTH-1:0] tile_metadata_read_addr =
         tile_metadata_iter_read ? iter_tile_index :
         tile_metadata_tile_read ? tile_index : meta_index;
-    // Separate FSM address selection from BRAM addressing/bank enables.
-    // This free-running stage plus the store's three output stages requires
-    // READ, three WAIT clocks, then consumption of the complete tuple.
-    (* DONT_TOUCH = "TRUE", shreg_extract = "no" *)
-    reg [TILE_INDEX_WIDTH-1:0] tile_metadata_read_addr_q;
-    always @(posedge clk)
-        tile_metadata_read_addr_q <= tile_metadata_read_addr;
 
-    wire tile_metadata_iter_write =
-        state == ST_BIN_LIST_COMMIT_PAGE ||
-        state == ST_BIN_DEFERRED_COMMIT;
-    wire [TILE_INDEX_WIDTH-1:0] tile_metadata_write_addr =
-        tile_metadata_iter_write ? iter_tile_index : meta_index;
-    wire tile_metadata_count_we =
-        state == ST_CLEAR_META || state == ST_BIN_DEFERRED_COMMIT;
-    wire tile_metadata_offset_we =
-        state == ST_CLEAR_META ||
-        state == ST_BIN_LIST_COMMIT_PAGE ||
-        state == ST_FLUSH_PARTIAL_COMMIT_PAGE;
-    wire tile_metadata_cursor_we =
-        state == ST_CLEAR_META ||
-        state == ST_BIN_DEFERRED_COMMIT ||
-        state == ST_FLUSH_PARTIAL_COMMIT_PAGE;
-    wire tile_metadata_tail_we =
-        state == ST_CLEAR_META ||
-        state == ST_BIN_LIST_COMMIT_PAGE ||
-        state == ST_FLUSH_PARTIAL_COMMIT_PAGE;
-    wire [31:0] tile_metadata_count_wdata =
-        state == ST_BIN_DEFERRED_COMMIT ?
-            tile_count_read + 32'd1 : 32'd0;
-    wire [31:0] tile_metadata_offset_wdata =
-        state == ST_BIN_LIST_COMMIT_PAGE ||
-        state == ST_FLUSH_PARTIAL_COMMIT_PAGE ?
-            committed_page_head_q : TILE_PAGE_NULL;
-    wire [31:0] tile_metadata_tail_wdata =
-        state == ST_BIN_LIST_COMMIT_PAGE ||
-        state == ST_FLUSH_PARTIAL_COMMIT_PAGE ?
-            committed_page_tail_q : TILE_PAGE_NULL;
-    wire [31:0] tile_metadata_cursor_wdata =
-        state == ST_BIN_DEFERRED_COMMIT ?
-            tile_cursor_read + 32'd1 : 32'd0;
-
-    // Keep FSM decode and write-data muxing off the metadata BRAM inputs.
-    // Retire the complete tuple one clock later: NEXT_TILE/NEXT and the
-    // following READ/WAIT states precede every dependent read consumer.
-    // Consecutive masked writes and the metadata clear sweep retain order;
-    // the last clear retires before geometry processing can consume it.
-    (* DONT_TOUCH = "TRUE", shreg_extract = "no" *)
-    reg [TILE_INDEX_WIDTH-1:0] tile_metadata_write_addr_q;
-    (* DONT_TOUCH = "TRUE", shreg_extract = "no" *)
-    reg tile_metadata_count_we_q;
-    (* DONT_TOUCH = "TRUE", shreg_extract = "no" *)
-    reg tile_metadata_offset_we_q;
-    (* DONT_TOUCH = "TRUE", shreg_extract = "no" *)
-    reg tile_metadata_tail_we_q;
-    (* DONT_TOUCH = "TRUE", shreg_extract = "no" *)
-    reg tile_metadata_cursor_we_q;
-    (* DONT_TOUCH = "TRUE", shreg_extract = "no" *)
-    reg [31:0] tile_metadata_count_wdata_q;
-    (* DONT_TOUCH = "TRUE", shreg_extract = "no" *)
-    reg [31:0] tile_metadata_offset_wdata_q;
-    (* DONT_TOUCH = "TRUE", shreg_extract = "no" *)
-    reg [31:0] tile_metadata_tail_wdata_q;
-    (* DONT_TOUCH = "TRUE", shreg_extract = "no" *)
-    reg [31:0] tile_metadata_cursor_wdata_q;
-
-    always @(posedge clk) begin
-        // An already queued tuple may retire on the first reset edge. Every
-        // new frame clears all active metadata before issuing dependent reads.
-        if (!resetn) begin
-            tile_metadata_count_we_q <= 1'b0;
-            tile_metadata_offset_we_q <= 1'b0;
-            tile_metadata_tail_we_q <= 1'b0;
-            tile_metadata_cursor_we_q <= 1'b0;
-        end else begin
-            tile_metadata_count_we_q <= tile_metadata_count_we;
-            tile_metadata_offset_we_q <= tile_metadata_offset_we;
-            tile_metadata_tail_we_q <= tile_metadata_tail_we;
-            tile_metadata_cursor_we_q <= tile_metadata_cursor_we;
-        end
-        // Free-running payload avoids a shared write-enable fanout to its FFs.
-        tile_metadata_write_addr_q <= tile_metadata_write_addr;
-        tile_metadata_count_wdata_q <= tile_metadata_count_wdata;
-        tile_metadata_offset_wdata_q <= tile_metadata_offset_wdata;
-        tile_metadata_tail_wdata_q <= tile_metadata_tail_wdata;
-        tile_metadata_cursor_wdata_q <= tile_metadata_cursor_wdata;
-    end
+    mygpu_tile_bin_storage #(
+        .TILE_COUNT(TILE_COUNT),
+        .TILE_INDEX_WIDTH(TILE_INDEX_WIDTH),
+        .PAGE_WIDTH(TILE_PAGE_WORD_WIDTH),
+        .NULL_PAGE(TILE_PAGE_NULL)
+    ) tile_bins (
+        .clk(clk),
+        .resetn(resetn),
+        .metadata_read_addr(tile_metadata_read_addr),
+        .pending_read_addr(pending_ram_raddr_q),
+        .count_rdata(tile_metadata_count_rdata),
+        .offset_rdata(tile_metadata_offset_rdata),
+        .tail_rdata(tile_metadata_tail_rdata),
+        .cursor_rdata(tile_metadata_cursor_rdata),
+        .pending_rdata(pending_ram_rdata),
+        .bin_tile_index(iter_tile_index),
+        .scan_tile_index(meta_index),
+        .clear_tile(state == ST_CLEAR_META),
+        .append_entry(state == ST_BIN_DEFERRED_COMMIT),
+        .commit_bin_page(state == ST_BIN_LIST_COMMIT_PAGE),
+        .commit_partial_page(state == ST_FLUSH_PARTIAL_COMMIT_PAGE),
+        .entry_count(tile_count_read),
+        .entry_cursor(tile_cursor_read),
+        .page_head(committed_page_head_q),
+        .page_tail(committed_page_tail_q),
+        .capture_pending_word(state == ST_BIN_APPEND || state == ST_FLUSH_PARTIAL_CHECK),
+        .start_new_page(bin_commit_new_beat),
+        .triangle_index(tri_index),
+        .pending_word(pending_word_read)
+    );
 
     wire m_axi_ar_hs = m_axi_arvalid && m_axi_arready;
     wire frontend_m_axi_r_hs =
@@ -1223,13 +1118,6 @@ module mygpu_streaming_tile_renderer #(
             prim_texture_descriptor_cache_data_q <=
                 incoming_texture_descriptor_data;
         end
-
-        if (state == ST_BIN_LIST_COMMIT_PAGE)
-            pending_word_read <= {TILE_PAGE_WORD_WIDTH{1'b0}};
-        else if (state == ST_BIN_APPEND ||
-                 state == ST_FLUSH_PARTIAL_CHECK)
-            pending_word_read <= pending_ram_rdata;
-
     end
 
     wire setup_generated_payload_capture =
@@ -4274,40 +4162,6 @@ module mygpu_streaming_tile_renderer #(
             fragment_probe_reject_stored_depth <= 32'd0;
         end
     end endgenerate
-
-    mygpu_tile_metadata_store #(
-        .ADDR_WIDTH(TILE_INDEX_WIDTH),
-        .STORAGE_ADDR_WIDTH(TILE_INDEX_WIDTH > 12 ? TILE_INDEX_WIDTH : 12)
-    ) tile_metadata_store (
-        .clk(clk),
-        .read_addr(tile_metadata_read_addr_q),
-        .count_rdata(tile_metadata_count_rdata),
-        .offset_rdata(tile_metadata_offset_rdata),
-        .tail_rdata(tile_metadata_tail_rdata),
-        .cursor_rdata(tile_metadata_cursor_rdata),
-        .write_addr(tile_metadata_write_addr_q),
-        .count_we(tile_metadata_count_we_q),
-        .count_wdata(tile_metadata_count_wdata_q),
-        .offset_we(tile_metadata_offset_we_q),
-        .offset_wdata(tile_metadata_offset_wdata_q),
-        .tail_we(tile_metadata_tail_we_q),
-        .tail_wdata(tile_metadata_tail_wdata_q),
-        .cursor_we(tile_metadata_cursor_we_q),
-        .cursor_wdata(tile_metadata_cursor_wdata_q)
-    );
-
-    mygpu_sync_ram #(
-        .ADDR_WIDTH(TILE_INDEX_WIDTH),
-        .DATA_WIDTH(TILE_PAGE_WORD_WIDTH),
-        .DEPTH(TILE_COUNT)
-    ) pending_tile_list_ram (
-        .clk(clk),
-        .we(pending_ram_we_q),
-        .waddr(pending_ram_waddr_q),
-        .wdata(pending_ram_wdata_q),
-        .raddr(pending_ram_raddr_q),
-        .rdata(pending_ram_rdata)
-    );
 
     mygpu_sync_ram #(
         .ADDR_WIDTH(TILE_INDEX_WIDTH),

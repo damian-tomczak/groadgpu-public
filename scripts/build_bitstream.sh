@@ -137,6 +137,7 @@ raster_rtl_dependencies=(
     "${repo_dir}/rtl/mygpu_axi_r_skid_buffer.v"
     "${repo_dir}/rtl/mygpu_elastic_fifo2.v"
     "${repo_dir}/rtl/mygpu_tile_metadata_store.v"
+    "${repo_dir}/rtl/mygpu_tile_bin_storage.v"
     "${repo_dir}/rtl/mygpu_tile_page_prefetch.v"
     "${repo_dir}/rtl/mygpu_texture_descriptor_cache.v"
     "${repo_dir}/rtl/mygpu_descriptor_observer.v"
@@ -608,6 +609,7 @@ set control_regs_rtl_file [file normalize [file join \$repo_dir rtl mygpu_contro
 set axi_r_skid_buffer_rtl_file [file normalize [file join \$repo_dir rtl mygpu_axi_r_skid_buffer.v]]
 set elastic_fifo2_rtl_file [file normalize [file join \$repo_dir rtl mygpu_elastic_fifo2.v]]
 set tile_metadata_store_rtl_file [file normalize [file join \$repo_dir rtl mygpu_tile_metadata_store.v]]
+set tile_bin_storage_rtl_file [file normalize [file join \$repo_dir rtl mygpu_tile_bin_storage.v]]
 set tile_page_prefetch_rtl_file [file normalize [file join \$repo_dir rtl mygpu_tile_page_prefetch.v]]
 set texture_descriptor_cache_rtl_file [file normalize [file join \$repo_dir rtl mygpu_texture_descriptor_cache.v]]
 set descriptor_observer_rtl_file [file normalize [file join \$repo_dir rtl mygpu_descriptor_observer.v]]
@@ -683,6 +685,7 @@ set raster_core_rtl_files [list \
     \$axi_r_skid_buffer_rtl_file \
     \$elastic_fifo2_rtl_file \
     \$tile_metadata_store_rtl_file \
+    \$tile_bin_storage_rtl_file \
     \$tile_page_prefetch_rtl_file \
     \$texture_descriptor_cache_rtl_file \
     \$descriptor_observer_rtl_file \
