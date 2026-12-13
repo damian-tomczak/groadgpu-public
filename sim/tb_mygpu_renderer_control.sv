@@ -203,6 +203,58 @@ module tb_mygpu_renderer_control;
         end
     endtask
 
+    task automatic check_tile_dispatch_fault(input [6:0] fault_state);
+        begin
+            resetn = 0;
+            repeat (3) @(negedge clk);
+            resetn = 1;
+            // Lane 0 still has work when lanes 1 and 2 fail one clock apart.
+            force dut.lane0_busy = 1'b1;
+            force dut.lane1_debug_error_code = 32'd10;
+            force dut.lane1_debug_error_axi_resp = 32'd2;
+            force dut.lane2_debug_error_code = 32'd13;
+            force dut.lane2_debug_error_axi_resp = 32'd3;
+            dut.state = dut.ST_TILE_META_WAIT;
+            force dut.lane1_error = 1'b1;
+            @(negedge clk);
+
+            dut.state = fault_state;
+            {dut.backend_lane3_reserved, dut.backend_lane2_reserved,
+             dut.backend_lane1_reserved, dut.backend_lane0_reserved} = 4'b1111;
+            dut.tile_count_read = 1;
+            dut.backend_dispatch_done_q = 0;
+            dut.backend_dispatch_remaining = 1;
+            release dut.lane1_error;
+            force dut.lane2_error = 1'b1;
+            @(negedge clk);
+            if (dut.state !== dut.ST_TILE_CLEAR || dut.backend_error_pending !== 1'b1 ||
+                {dut.backend_lane3_reserved, dut.backend_lane2_reserved,
+                 dut.backend_lane1_reserved, dut.backend_lane0_reserved} !== 4'd0 ||
+                {dut.backend_lane3_start, dut.backend_lane2_start,
+                 dut.backend_lane1_start, dut.backend_lane0_start} !== 4'd0)
+                $fatal(1, "tile dispatch did not cancel outstanding reservations in state %0d", fault_state);
+            if ({dut.backend_any_lane_error_q, dut.backend_error_lane_q} !== {1'b1, 2'd2})
+                $fatal(1, "second lane fault did not reach the renderer in state %0d", fault_state);
+            release dut.lane2_error;
+            repeat (3) begin
+                @(negedge clk);
+                if (dut.state !== dut.ST_TILE_CLEAR || dut.done !== 1'b0 ||
+                    dut.error !== 1'b1 || dut.debug_error_code !== 32'd10 ||
+                    dut.debug_error_axi_resp !== 32'd2 || dut.debug_error_state !== {25'd0, fault_state})
+                    $fatal(1, "lost first fault or finished with a lane busy in state %0d", fault_state);
+            end
+            release dut.lane0_busy;
+            for (int cycle = 0; cycle < 12 && dut.done !== 1'b1; cycle++)
+                @(negedge clk);
+            if (dut.done !== 1'b1 || dut.error !== 1'b1)
+                $fatal(1, "renderer did not finish with an error after lane 0 drained in state %0d", fault_state);
+            release dut.lane1_debug_error_code;
+            release dut.lane1_debug_error_axi_resp;
+            release dut.lane2_debug_error_code;
+            release dut.lane2_debug_error_axi_resp;
+        end
+    endtask
+
     initial begin
         repeat(20000) @(posedge clk);
         $fatal(1,"control regression watchdog");
@@ -326,6 +378,16 @@ module tb_mygpu_renderer_control;
             $fatal(1,"wrong second texture AR");
         $display("PASS texture admission across setup and texture AR handshakes");
         check_tile_dispatch;
+        release dut.backend_status_valid_q;
+        check_tile_dispatch_fault(dut.ST_TILE_CLEAR);
+        check_tile_dispatch_fault(dut.ST_TILE_QUEUE_READ);
+        check_tile_dispatch_fault(dut.ST_TILE_QUEUE_LOAD);
+        check_tile_dispatch_fault(dut.ST_TILE_QUEUE_DECODE);
+        check_tile_dispatch_fault(dut.ST_TILE_META_READ);
+        check_tile_dispatch_fault(dut.ST_TILE_META_WAIT);
+        check_tile_dispatch_fault(dut.ST_TILE_META_LOAD);
+        check_tile_dispatch_fault(dut.ST_TILE_META_DISPATCH);
+        $display("PASS tile dispatch faults: 8 states, first fault retained, completion after lane drain");
         $display("PASS renderer registered control boundaries");
         $finish;
     end

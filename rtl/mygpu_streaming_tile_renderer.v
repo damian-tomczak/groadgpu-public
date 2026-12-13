@@ -2701,6 +2701,8 @@ module mygpu_streaming_tile_renderer #(
         lane2_error ? 2'd2 : 2'd3;
     wire backend_error_event =
         backend_status_valid_q && backend_any_lane_error_q;
+    wire backend_first_error = backend_error_event && !backend_error_pending;
+    wire backend_error_active = backend_error_event || backend_error_pending;
     wire backend_quiescent =
         backend_status_valid_q && backend_all_idle_q;
 
@@ -4732,6 +4734,7 @@ module mygpu_streaming_tile_renderer #(
     task latch_backend_error;
         input [1:0] lane_sel;
         begin
+            backend_error_pending <= 1'b1;
             error_capture_valid <= 1'b1;
             error_capture_backend <= 1'b1;
             case (lane_sel)
@@ -4756,6 +4759,16 @@ module mygpu_streaming_tile_renderer #(
                         lane3_debug_error_axi_resp;
                 end
             endcase
+        end
+    endtask
+
+    // Stop issuing tiles while ST_TILE_CLEAR drains work already in flight.
+    task cancel_tile_dispatch;
+        begin
+            if (backend_first_error)
+                latch_backend_error(backend_error_lane_q);
+            clear_backend_reservations();
+            state <= ST_TILE_CLEAR;
         end
     endtask
 
@@ -6786,9 +6799,8 @@ module mygpu_streaming_tile_renderer #(
 
                 ST_TILE_CLEAR: begin
                     service_backend_arbiters();
-                    if (backend_error_event && !backend_error_pending) begin
+                    if (backend_first_error) begin
                         latch_backend_error(backend_error_lane_q);
-                        backend_error_pending <= 1'b1;
                         clear_backend_reservations();
                     end
                     if (lane0_busy) begin
@@ -6803,7 +6815,7 @@ module mygpu_streaming_tile_renderer #(
                     if (lane3_busy) begin
                         backend_lane3_reserved <= 1'b0;
                     end
-                    if (backend_error_pending || backend_error_event) begin
+                    if (backend_error_active) begin
                         if (backend_quiescent)
                             state <= ST_DONE;
                     end else if (backend_dispatch_done &&
@@ -6817,13 +6829,8 @@ module mygpu_streaming_tile_renderer #(
 
                 ST_TILE_QUEUE_READ: begin
                     service_backend_arbiters();
-                    if (backend_error_event || backend_error_pending) begin
-                        if (backend_error_event && !backend_error_pending) begin
-                            latch_backend_error(backend_error_lane_q);
-                            backend_error_pending <= 1'b1;
-                        end
-                        clear_backend_reservations();
-                        state <= ST_TILE_CLEAR;
+                    if (backend_error_active) begin
+                        cancel_tile_dispatch();
                     end else begin
                         state <= ST_TILE_QUEUE_LOAD;
                     end
@@ -6831,13 +6838,8 @@ module mygpu_streaming_tile_renderer #(
 
                 ST_TILE_QUEUE_LOAD: begin
                     service_backend_arbiters();
-                    if (backend_error_event || backend_error_pending) begin
-                        if (backend_error_event && !backend_error_pending) begin
-                            latch_backend_error(backend_error_lane_q);
-                            backend_error_pending <= 1'b1;
-                        end
-                        clear_backend_reservations();
-                        state <= ST_TILE_CLEAR;
+                    if (backend_error_active) begin
+                        cancel_tile_dispatch();
                     end else begin
                         nonempty_queue_tile_index_q <=
                             nonempty_queue_rdata_tile_index;
@@ -6851,13 +6853,8 @@ module mygpu_streaming_tile_renderer #(
 
                 ST_TILE_QUEUE_DECODE: begin
                     service_backend_arbiters();
-                    if (backend_error_event || backend_error_pending) begin
-                        if (backend_error_event && !backend_error_pending) begin
-                            latch_backend_error(backend_error_lane_q);
-                            backend_error_pending <= 1'b1;
-                        end
-                        clear_backend_reservations();
-                        state <= ST_TILE_CLEAR;
+                    if (backend_error_active) begin
+                        cancel_tile_dispatch();
                     end else begin
                         tile_index <= nonempty_queue_tile_index_q;
                         tile_col <= nonempty_queue_tile_col_q;
@@ -6872,13 +6869,8 @@ module mygpu_streaming_tile_renderer #(
                     pending_ram_raddr_q <= tile_index;
                     tile_metadata_wait_q <= 2'd0;
                     service_backend_arbiters();
-                    if (backend_error_event || backend_error_pending) begin
-                        if (backend_error_event && !backend_error_pending) begin
-                            latch_backend_error(backend_error_lane_q);
-                            backend_error_pending <= 1'b1;
-                        end
-                        clear_backend_reservations();
-                        state <= ST_TILE_CLEAR;
+                    if (backend_error_active) begin
+                        cancel_tile_dispatch();
                     end else begin
                         state <= ST_TILE_META_WAIT;
                     end
@@ -6887,13 +6879,8 @@ module mygpu_streaming_tile_renderer #(
                 ST_TILE_META_WAIT: begin
                     tile_metadata_wait_q <= tile_metadata_wait_q + 2'd1;
                     service_backend_arbiters();
-                    if (backend_error_event || backend_error_pending) begin
-                        if (backend_error_event && !backend_error_pending) begin
-                            latch_backend_error(backend_error_lane_q);
-                            backend_error_pending <= 1'b1;
-                        end
-                        clear_backend_reservations();
-                        state <= ST_TILE_CLEAR;
+                    if (backend_error_active) begin
+                        cancel_tile_dispatch();
                     end else if (tile_metadata_wait_q == 2'd2) begin
                         state <= ST_TILE_META_LOAD;
                     end
@@ -6901,13 +6888,8 @@ module mygpu_streaming_tile_renderer #(
 
                 ST_TILE_META_LOAD: begin
                     service_backend_arbiters();
-                    if (backend_error_event || backend_error_pending) begin
-                        if (backend_error_event && !backend_error_pending) begin
-                            latch_backend_error(backend_error_lane_q);
-                            backend_error_pending <= 1'b1;
-                        end
-                        clear_backend_reservations();
-                        state <= ST_TILE_CLEAR;
+                    if (backend_error_active) begin
+                        cancel_tile_dispatch();
                     end else begin
                         tile_count_read <= tile_metadata_count_rdata;
                         tile_offset_read <= tile_metadata_offset_rdata;
@@ -6924,13 +6906,8 @@ module mygpu_streaming_tile_renderer #(
 
                 ST_TILE_META_DISPATCH: begin
                     service_backend_arbiters();
-                    if (backend_error_event || backend_error_pending) begin
-                        if (backend_error_event && !backend_error_pending) begin
-                            latch_backend_error(backend_error_lane_q);
-                            backend_error_pending <= 1'b1;
-                        end
-                        clear_backend_reservations();
-                        state <= ST_TILE_CLEAR;
+                    if (backend_error_active) begin
+                        cancel_tile_dispatch();
                     end else if (tile_count_read == 32'd0) begin
                         // The full-frame clear already installed the background,
                         // so truly empty tiles do not need to consume a lane or
