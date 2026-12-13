@@ -56,7 +56,7 @@ module mygpu_framebuffer_writer #(
     localparam [1:0] AXI_RESP_OKAY = 2'b00;
     localparam [3:0] ST_IDLE = 4'd0;
     localparam [3:0] ST_ADDR_MUL = 4'd1;
-    localparam [3:0] ST_ADDR_COMMIT = 4'd2;
+    localparam [3:0] ST_FIRST_ROW_ADDR_ISSUE = 4'd2;
     localparam [3:0] ST_ROW_AW = 4'd3;
     localparam [3:0] ST_ROW_READ_WAIT0 = 4'd4;
     localparam [3:0] ST_ROW_READ_WAIT1 = 4'd5;
@@ -64,7 +64,7 @@ module mygpu_framebuffer_writer #(
     localparam [3:0] ST_ROW_WRITE = 4'd7;
     localparam [3:0] ST_WAIT_B = 4'd8;
     localparam [3:0] ST_ADDR_MUL_WAIT = 4'd9;
-    localparam [3:0] ST_ADDR_ADD_WAIT = 4'd10;
+    localparam [3:0] ST_ROW_ADDR_WAIT = 4'd10;
     localparam integer FB_STRIDE_WIDTH = $clog2(FB_STRIDE_BYTES + 1);
     localparam integer ROW_OFFSET_WIDTH = FB_STRIDE_WIDTH + 10;
     localparam [3:0] TILE_LAST_Y = TILE_HEIGHT - 1;
@@ -93,15 +93,19 @@ module mygpu_framebuffer_writer #(
     wire signed [63:0] addr_add_result;
 
     wire m_axi_aw_hs = m_axi_awvalid && m_axi_awready;
-    wire m_axi_w_hs = m_axi_wvalid && m_axi_wready;
     wire m_axi_b_hs = m_axi_bvalid && m_axi_bready;
-    wire flush_row_last_beat = (flush_x_rel == TILE_FLUSH_LAST_X);
+    wire load_tile_beat = state == ST_ROW_LOAD;
+    wire tile_beat_written = state == ST_ROW_WRITE && m_axi_wvalid && m_axi_wready;
+    wire flush_row_last_beat = flush_x_rel == TILE_FLUSH_LAST_X;
+    wire flush_tile_last_row = flush_y_rel == TILE_LAST_Y;
+    wire [3:0] next_flush_x = flush_x_rel + TILE_BEAT_STEP;
+    wire [3:0] next_flush_y = flush_y_rel + 4'd1;
     wire [ROW_OFFSET_WIDTH:0] initial_byte_offset =
         {1'b0, row_byte_offset_reg} +
         {{(ROW_OFFSET_WIDTH-12){1'b0}}, tile_x_byte_offset_reg};
 
     assign tile_read_index = tile_read_index_reg;
-    assign tile_read_capture = resetn && state == ST_ROW_LOAD;
+    assign tile_read_capture = resetn && load_tile_beat;
     assign m_axi_awid = {M_AXI_ID_WIDTH{1'b0}};
     assign m_axi_awlen = TILE_ROW_BURST_LEN;
     assign m_axi_awsize = 3'd4;
@@ -160,15 +164,15 @@ module mygpu_framebuffer_writer #(
                 row_byte_offset_reg <= row_mul_product;
             end
 
-            if (state == ST_ADDR_COMMIT) begin
+            if (state == ST_FIRST_ROW_ADDR_ISSUE) begin
                 addr_add_base <= target_base_addr_reg;
                 addr_add_offset <=
                     {{(ADDR_WIDTH-ROW_OFFSET_WIDTH-1){1'b0}},
                      initial_byte_offset};
                 addr_add_in_valid <= 1'b1;
-            end else if (state == ST_ROW_WRITE && m_axi_w_hs &&
-                         flush_row_last_beat &&
-                         flush_y_rel != TILE_LAST_Y) begin
+            end else if (tile_beat_written && flush_row_last_beat &&
+                         !flush_tile_last_row) begin
+                // Advance from the current row once its last data beat is accepted.
                 addr_add_base <= m_axi_awaddr;
                 addr_add_offset <=
                     {{(ADDR_WIDTH-FB_STRIDE_WIDTH){1'b0}},
@@ -179,7 +183,7 @@ module mygpu_framebuffer_writer #(
             if (addr_add_out_valid)
                 m_axi_awaddr <= addr_add_result;
 
-            if (state == ST_ROW_LOAD)
+            if (load_tile_beat)
                 m_axi_wdata_reg <= tile_read_data;
         end
     end
@@ -247,15 +251,15 @@ module mygpu_framebuffer_writer #(
 
                 ST_ADDR_MUL_WAIT: begin
                     if (row_mul_out_valid) begin
-                        state <= ST_ADDR_COMMIT;
+                        state <= ST_FIRST_ROW_ADDR_ISSUE;
                     end
                 end
 
-                ST_ADDR_COMMIT: begin
-                    state <= ST_ADDR_ADD_WAIT;
+                ST_FIRST_ROW_ADDR_ISSUE: begin
+                    state <= ST_ROW_ADDR_WAIT;
                 end
 
-                ST_ADDR_ADD_WAIT: begin
+                ST_ROW_ADDR_WAIT: begin
                     if (addr_add_out_valid) begin
                         m_axi_awvalid <= 1'b1;
                         state <= ST_ROW_AW;
@@ -289,27 +293,20 @@ module mygpu_framebuffer_writer #(
                 end
 
                 ST_ROW_WRITE: begin
-                    if (m_axi_w_hs) begin
+                    if (tile_beat_written) begin
+                        m_axi_wvalid <= 1'b0;
                         if (flush_row_last_beat) begin
-                            m_axi_wvalid <= 1'b0;
-                            if (flush_y_rel == TILE_LAST_Y) begin
+                            if (flush_tile_last_row) begin
                                 state <= ST_WAIT_B;
                             end else begin
-                                flush_y_rel <= flush_y_rel + 4'd1;
+                                flush_y_rel <= next_flush_y;
                                 flush_x_rel <= 4'd0;
-                                tile_read_index_reg <= {
-                                    flush_y_rel + 4'd1,
-                                    4'd0
-                                };
-                                state <= ST_ADDR_ADD_WAIT;
+                                tile_read_index_reg <= {next_flush_y, 4'd0};
+                                state <= ST_ROW_ADDR_WAIT;
                             end
                         end else begin
-                            m_axi_wvalid <= 1'b0;
-                            flush_x_rel <= flush_x_rel + TILE_BEAT_STEP;
-                            tile_read_index_reg <= {
-                                flush_y_rel,
-                                flush_x_rel + TILE_BEAT_STEP
-                            };
+                            flush_x_rel <= next_flush_x;
+                            tile_read_index_reg <= {flush_y_rel, next_flush_x};
                             state <= ST_ROW_READ_WAIT0;
                         end
                     end
