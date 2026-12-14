@@ -184,6 +184,10 @@ add_files -norecurse [list \
     [file join $repo_dir rtl mygpu_descriptor_observer.v] \
     [file join $repo_dir rtl mygpu_axi_aw_hold.v] \
     [file join $repo_dir rtl mygpu_streaming_tile_renderer.v] \
+    [file join $repo_dir rtl mygpu_streaming_tile_backend_lane.v] \
+    [file join $repo_dir rtl mygpu_framebuffer_clear.v] \
+    [file join $repo_dir rtl mygpu_sync_uram.v] \
+    [file join $repo_dir rtl mygpu_sync_ram.v] \
     [file join $repo_dir rtl mygpu_tile_coverage.v] \
     [file join $repo_dir rtl mygpu_async_fifo.v] \
     [file join $repo_dir rtl mygpu_texture_clock_bridge.v] \
