@@ -2,15 +2,23 @@
 # Keep the complete build process tree separate from desktop applications.
 set -euo pipefail
 
+cpu_percent="${GROAD_BUILD_CPU_PERCENT:-75}"
+if [[ ! "${cpu_percent}" =~ ^[1-9][0-9]?$ ]] || (( cpu_percent > 80 )); then
+    echo 'GROAD_BUILD_CPU_PERCENT must be an integer from 1 to 80.' >&2
+    exit 2
+fi
+
 if [[ "${1:-}" == --inside-scope || "${1:-}" == --check-only ]]; then
     mode="$1"
     shift
     # Check the actual kernel limits before starting any build process. A
     # successful systemd-run alone does not prove controller availability.
-    python3 - <<'PY'
+    python3 - "${cpu_percent}" <<'PY'
 from pathlib import Path
 import os
+import sys
 
+cpu_percent = int(sys.argv[1])
 membership = Path('/proc/self/cgroup').read_text().splitlines()
 unified = next((line[3:] for line in membership if line.startswith('0::')), None)
 if unified is None:
@@ -27,14 +35,14 @@ try:
         if value == 'max' or not 0 <= int(value) <= ceiling:
             raise ValueError(f'{name}={value}')
     quota, period = (group / 'cpu.max').read_text().split()
-    if quota == 'max' or not 0 < 4 * int(quota) <= 3 * os.cpu_count() * int(period):
+    if quota == 'max' or not 0 < 100 * int(quota) <= cpu_percent * os.cpu_count() * int(period):
         raise ValueError(f'cpu.max={quota} {period}')
     if (group / 'memory.oom.group').read_text().strip() != '1':
         raise ValueError('memory.oom.group is not enabled')
 except (OSError, ValueError) as error:
     raise SystemExit(f'Refusing to run without verified build limits: {error}')
 print(f'Build cgroup: {group}', flush=True)
-print('Build limits: RAM high 22 GiB / max 24 GiB; swap 1 GiB; CPU 75% of logical CPUs; nice 10.', flush=True)
+print(f'Build limits: RAM high 22 GiB / max 24 GiB; swap 1 GiB; CPU {cpu_percent}% of logical CPUs; nice 10.', flush=True)
 PY
     if [[ "${mode}" == --check-only ]]; then
         exit 0
@@ -70,7 +78,7 @@ else
     echo "Build hard timeout: ${build_timeout_seconds} seconds (maximum 10800)." >&2
 fi
 
-cpu_quota_percent="$(( $(getconf _NPROCESSORS_ONLN) * 75 ))"
+cpu_quota_percent="$(( $(getconf _NPROCESSORS_ONLN) * cpu_percent ))"
 # One suspend-aware deadline covers all nested work. Reuse the verified
 # parent scope so killing it also catches detached grandchildren.
 script_dir="$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd)"
