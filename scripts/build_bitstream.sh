@@ -1160,6 +1160,7 @@ if {\$impl_mode eq "fast"} {
     # Preserve the stable profile's congestion strategy while asking the Fury
     # profile to spend placement effort directly on those paths.
     try_set_run_property \$run strategy Performance_NetDelay_high
+    set_property -dict [list {STEPS.ROUTE_DESIGN.ARGS.MORE OPTIONS} {-ultrathreads}] \$run
 } else {
     puts "Implementation mode: normal"
 
